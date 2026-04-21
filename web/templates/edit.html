@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>訃聞自動排版 — 校正資料</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Noto Serif TC',serif;background:#1a0f0a;color:#f0e6d3;min-height:100vh}
+header{
+  background:rgba(0,0,0,.4);border-bottom:1px solid rgba(180,140,80,.3);
+  padding:16px 32px;display:flex;align-items:center;gap:16px;
+}
+header h1{font-size:1.1rem;color:#d4a853;letter-spacing:.15em}
+.steps{display:flex;gap:4px;font-size:.78rem;color:#6a4a2a;margin-left:auto}
+.step.active{color:#d4a853}
+.step-sep{color:#3a2510}
+.container{display:grid;grid-template-columns:340px 1fr;gap:0;height:calc(100vh - 57px)}
+/* 左側：原始照片 */
+.panel-photo{
+  background:#110a05;border-right:1px solid rgba(180,140,80,.2);
+  padding:20px;overflow-y:auto;
+}
+.panel-photo img{width:100%;border-radius:8px;border:1px solid rgba(180,140,80,.25)}
+.panel-photo h3{color:#b8956a;font-size:.82rem;letter-spacing:.1em;margin-bottom:10px}
+.warn-box{
+  margin-top:12px;padding:10px;border-radius:6px;font-size:.8rem;
+  background:rgba(180,140,30,.1);border:1px solid rgba(180,140,30,.3);color:#d4b860;
+}
+/* 右側：表單 */
+.panel-form{padding:24px 32px;overflow-y:auto}
+.section{
+  background:rgba(255,248,235,.05);border:1px solid rgba(180,140,80,.2);
+  border-radius:10px;padding:20px 24px;margin-bottom:20px;
+}
+.section-title{
+  font-size:.85rem;color:#d4a853;letter-spacing:.15em;
+  margin-bottom:16px;padding-bottom:8px;
+  border-bottom:1px solid rgba(180,140,80,.2);
+}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-grid.tri{grid-template-columns:1fr 1fr 1fr}
+.field{display:flex;flex-direction:column;gap:4px}
+.field.full{grid-column:1/-1}
+label{font-size:.78rem;color:#b8956a;letter-spacing:.05em}
+input,select,textarea{
+  background:rgba(0,0,0,.3);border:1px solid rgba(180,140,80,.3);
+  border-radius:6px;padding:8px 12px;color:#f0e6d3;
+  font-family:inherit;font-size:.9rem;transition:border .2s;
+}
+input:focus,select:focus,textarea:focus{
+  outline:none;border-color:#d4a853;
+}
+select option{background:#2d1a0e;color:#f0e6d3}
+/* 家屬列表 */
+.family-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.btn-add{
+  font-size:.78rem;padding:5px 14px;
+  background:rgba(180,140,80,.2);border:1px solid rgba(180,140,80,.4);
+  border-radius:6px;color:#d4a853;cursor:pointer;font-family:inherit;
+  transition:all .2s;
+}
+.btn-add:hover{background:rgba(180,140,80,.35)}
+.member-row{
+  display:grid;grid-template-columns:auto 1fr 1fr auto;gap:8px;
+  align-items:center;margin-bottom:8px;
+}
+.btn-del{
+  background:rgba(180,40,40,.2);border:1px solid rgba(180,40,40,.3);
+  color:#f08080;border-radius:6px;padding:6px 10px;cursor:pointer;
+  font-family:inherit;font-size:.8rem;transition:all .2s;
+}
+.btn-del:hover{background:rgba(180,40,40,.4)}
+/* 底部操作 */
+.actions{
+  position:sticky;bottom:0;
+  background:rgba(26,15,10,.95);border-top:1px solid rgba(180,140,80,.2);
+  padding:16px 32px;display:flex;gap:12px;justify-content:flex-end;
+}
+.btn-primary{
+  padding:12px 36px;
+  background:linear-gradient(135deg,#8b5e1a,#c4922a);
+  color:#fff;border:none;border-radius:8px;
+  font-family:inherit;font-size:.95rem;cursor:pointer;
+  transition:all .3s;
+}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(180,120,30,.4)}
+.btn-secondary{
+  padding:12px 24px;background:transparent;
+  border:1px solid rgba(180,140,80,.4);color:#b8956a;
+  border-radius:8px;font-family:inherit;cursor:pointer;transition:all .2s;
+}
+.btn-secondary:hover{border-color:#d4a853;color:#d4a853}
+.spinner{display:none;width:18px;height:18px;border:2px solid rgba(255,255,255,.3);
+  border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <a href="/" style="color:#b8956a;text-decoration:none">← 重新上傳</a>
+  <h1>訃聞自動排版系統</h1>
+  <div class="steps">
+    <span class="step">上傳</span><span class="step-sep"> › </span>
+    <span class="step active">校正 & 填寫</span><span class="step-sep"> › </span>
+    <span class="step">下載</span>
+  </div>
+</header>
+
+<div class="container">
+  <!-- 左側：原始照片 -->
+  <div class="panel-photo">
+    <h3>📄 原始表格照片</h3>
+    <img id="origPhoto" src="" alt="原始表格">
+    <div class="warn-box" id="warnBox" style="display:none"></div>
+  </div>
+
+  <!-- 右側：編輯表單 -->
+  <div class="panel-form">
+
+    <!-- 亡者基本資料 -->
+    <div class="section">
+      <div class="section-title">亡者基本資料</div>
+      <div class="form-grid">
+        <div class="field"><label>姓名 *</label><input id="f_name" type="text"></div>
+        <div class="field"><label>性別 *</label>
+          <select id="f_gender"><option value="男">男</option><option value="女">女</option></select>
+        </div>
+        <div class="field"><label>年齡 *</label><input id="f_age" type="number" min="1" max="130"></div>
+        <div class="field"><label>宗教 *</label>
+          <select id="f_religion">
+            <option value="一般信仰">一般信仰</option>
+            <option value="佛教">佛教</option>
+            <option value="佛道">佛道</option>
+            <option value="天主教">天主教</option>
+            <option value="基督教">基督教</option>
+          </select>
+        </div>
+        <div class="field"><label>生肖</label><input id="f_zodiac" type="text" placeholder="虎/羊/牛…"></div>
+        <div class="field"><label>法名（佛教）</label><input id="f_dharma" type="text"></div>
+      </div>
+      <div class="form-grid" style="margin-top:12px">
+        <div class="field">
+          <label>出生日期（民國年）</label>
+          <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:6px">
+            <input id="f_birth_y" type="number" placeholder="年" min="1" max="130">
+            <input id="f_birth_m" type="number" placeholder="月" min="1" max="12">
+            <input id="f_birth_d" type="number" placeholder="日" min="1" max="31">
+          </div>
+        </div>
+        <div class="field">
+          <label>往生日期（民國年）</label>
+          <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:6px">
+            <input id="f_death_y" type="number" placeholder="年" min="1" max="200">
+            <input id="f_death_m" type="number" placeholder="月" min="1" max="12">
+            <input id="f_death_d" type="number" placeholder="日" min="1" max="31">
+            <input id="f_death_h" type="number" placeholder="時" min="0" max="23">
+            <input id="f_death_min" type="number" placeholder="分" min="0" max="59">
+          </div>
+        </div>
+      </div>
+      <div class="form-grid" style="margin-top:12px">
+        <div class="field full"><label>居住地址</label><input id="f_address" type="text"></div>
+      </div>
+    </div>
+
+    <!-- 家屬列表 -->
+    <div class="section">
+      <div class="family-header">
+        <div class="section-title" style="margin:0">家屬名單</div>
+        <button class="btn-add" onclick="addMember()">＋ 新增家屬</button>
+      </div>
+      <div id="familyList"></div>
+    </div>
+
+    <!-- ★ 儀式資訊（表格上沒有，需手動填） -->
+    <div class="section">
+      <div class="section-title">★ 告別式資訊（必填）</div>
+      <div class="form-grid">
+        <div class="field">
+          <label>告別式日期（民國年）</label>
+          <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:6px">
+            <input id="c_year" type="number" placeholder="年" min="100" max="200">
+            <input id="c_month" type="number" placeholder="月" min="1" max="12">
+            <input id="c_day" type="number" placeholder="日" min="1" max="31">
+          </div>
+        </div>
+        <div class="field"><label>星期</label>
+          <select id="c_weekday">
+            <option value="一">星期一</option><option value="二">星期二</option>
+            <option value="三">星期三</option><option value="四">星期四</option>
+            <option value="五">星期五</option><option value="六">星期六</option>
+            <option value="日">星期日</option>
+          </select>
+        </div>
+        <div class="field"><label>場地名稱</label><input id="c_venue" type="text" placeholder="如：懷愛館"></div>
+        <div class="field"><label>廳名</label><input id="c_hall" type="text" placeholder="如：至仁二廳"></div>
+        <div class="field full"><label>場地地址</label><input id="c_addr" type="text" placeholder="如：台北市大安區辛亥路三段330號"></div>
+        <div class="field"><label>家祭時間</label><input id="c_family_t" type="text" placeholder="如：七時十分"></div>
+        <div class="field"><label>公祭時間（可空）</label><input id="c_public_t" type="text" placeholder="如：八時"></div>
+        <div class="field"><label>後事</label>
+          <select id="c_after">
+            <option value="發引火化">發引火化</option>
+            <option value="墓安葬">墓安葬</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- 風格設定 -->
+    <div class="section">
+      <div class="section-title">風格設定</div>
+      <div class="form-grid">
+        <div class="field"><label>稱謂風格</label>
+          <select id="f_style">
+            <option value="intimate">親暱式（我們最摯愛的父親…）</option>
+            <option value="formal_male">顯考式（顯考X公 諱名X 府君）</option>
+            <option value="formal_female">顯姚式（顯姚X媽 聞名X…）</option>
+            <option value="buddhist">佛教式（佛力超薦…居士）</option>
+          </select>
+        </div>
+        <div class="field"><label>背景模板</label>
+          <select id="f_template">
+            {% for t in templates %}
+            <option value="{{t.id}}">{{t.name}}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field"><label>女性冠夫姓（夫姓）</label><input id="f_hus" type="text" placeholder="如：吳"></div>
+        <div class="field"><label>女性本姓（姓）</label><input id="f_maiden" type="text" placeholder="如：葉"></div>
+      </div>
+    </div>
+
+  </div><!-- /panel-form -->
+</div>
+
+<div class="actions">
+  <button class="btn-secondary" onclick="history.back()">← 返回</button>
+  <button class="btn-primary" id="previewBtn" onclick="goPreview()">
+    <span class="spinner" id="prevSpinner"></span>
+    預覽訃聞 →
+  </button>
+</div>
+
+<script>
+const SID = "{{ session_id }}";
+const OCR_DATA = {{ ocr_data | tojson }};
+const FAMILY_ROLES = [
+  "杖期夫","護喪妻","反服父","反服母","反服翁","反服姑",
+  "孝男","孝媳","孝女","孝女婿",
+  "孝孫","孝孫媳","孝孫女","孝孫女婿",
+  "孝外孫","孝外孫媳","孝外孫女","孝外孫婿",
+  "孝曾孫","孝曾孫女","孝曾外孫","孝曾外孫女","孝外曾孫","孝外曾孫女",
+  "胞兄","胞兄嫂","胞弟","胞弟媳","胞姊","胞姊夫","胞妹","胞妹婿","壽成夫"
+];
+
+// 填入 OCR 資料
+window.onload = function(){
+  const d = OCR_DATA?.ocr?.deceased || {};
+  const set = (id, val) => { if(val!=null && document.getElementById(id)) document.getElementById(id).value = val; };
+  set('f_name', d.name); set('f_gender', d.gender); set('f_age', d.age);
+  set('f_religion', d.religion); set('f_zodiac', d.zodiac); set('f_dharma', d.dharma_name);
+  set('f_address', d.address);
+  const bd = d.birth_date || {};
+  set('f_birth_y', bd.roc_year); set('f_birth_m', bd.month); set('f_birth_d', bd.day);
+  const dd = d.death_date || {};
+  set('f_death_y', dd.roc_year); set('f_death_m', dd.month); set('f_death_d', dd.day);
+  set('f_death_h', dd.hour); set('f_death_min', dd.minute);
+
+  // 原始照片
+  // 無法直接取得上傳路徑，用 session 暫存的 ocr 顯示提示
+  document.getElementById('origPhoto').src = '';
+  document.getElementById('origPhoto').alt = '（請對照您上傳的表格照片）';
+
+  // 警告
+  const warns = OCR_DATA?.warnings || [];
+  if(warns.length){
+    const wb = document.getElementById('warnBox');
+    wb.innerHTML = '⚠ ' + warns.join('<br>⚠ ');
+    wb.style.display = 'block';
+  }
+
+  // 家屬
+  const members = OCR_DATA?.ocr?.family_members || [];
+  members.forEach(m => addMember(m.role, m.name, m.note));
+};
+
+function addMember(role='', name='', note=''){
+  const list = document.getElementById('familyList');
+  const row = document.createElement('div');
+  row.className = 'member-row';
+  const opts = FAMILY_ROLES.map(r => `<option value="${r}" ${r===role?'selected':''}>${r}</option>`).join('');
+  row.innerHTML = `
+    <select style="width:100px;background:rgba(0,0,0,.3);border:1px solid rgba(180,140,80,.3);border-radius:6px;padding:7px 6px;color:#f0e6d3;font-family:inherit">${opts}</select>
+    <input type="text" placeholder="姓名" value="${name}" style="background:rgba(0,0,0,.3);border:1px solid rgba(180,140,80,.3);border-radius:6px;padding:7px 10px;color:#f0e6d3;font-family:inherit">
+    <input type="text" placeholder="備註（可空）" value="${note||''}" style="background:rgba(0,0,0,.3);border:1px solid rgba(180,140,80,.3);border-radius:6px;padding:7px 10px;color:#f0e6d3;font-family:inherit">
+    <button class="btn-del" onclick="this.closest('.member-row').remove()">刪除</button>
+  `;
+  list.appendChild(row);
+}
+
+function buildPayload(){
+  const g = id => document.getElementById(id)?.value?.trim() || null;
+  const gi = id => parseInt(document.getElementById(id)?.value) || null;
+
+  const members = [];
+  document.querySelectorAll('.member-row').forEach(row=>{
+    const inputs = row.querySelectorAll('input,select');
+    const name = inputs[1]?.value?.trim();
+    if(!name) return;
+    members.push({role:inputs[0].value, name:name, note:inputs[2]?.value?.trim()||null});
+  });
+
+  return {
+    deceased:{
+      name: g('f_name'), gender: g('f_gender'), age: gi('f_age'),
+      religion: g('f_religion'), zodiac: g('f_zodiac'), dharma_name: g('f_dharma'),
+      address: g('f_address'),
+      birth_date:{ roc_year:gi('f_birth_y'), month:gi('f_birth_m'), day:gi('f_birth_d') },
+      death_date:{ roc_year:gi('f_death_y'), month:gi('f_death_m'), day:gi('f_death_d'),
+                   hour:gi('f_death_h'), minute:gi('f_death_min') },
+    },
+    ceremony:{
+      date:{ roc_year:gi('c_year'), month:gi('c_month'), day:gi('c_day') },
+      weekday: g('c_weekday'),
+      venue_name: g('c_venue')||'', venue_hall: g('c_hall')||'',
+      venue_address: g('c_addr')||'',
+      family_time: g('c_family_t')||'',
+      public_time: g('c_public_t'),
+      after_action: g('c_after')||'發引火化',
+    },
+    family_members: members,
+    title_style: g('f_style'),
+    template_id: g('f_template'),
+    husband_surname: g('f_hus'),
+    maiden_surname: g('f_maiden'),
+    show_qrcode: false,
+    decline_gifts: true,
+  };
+}
+
+async function goPreview(){
+  const payload = buildPayload();
+  sessionStorage.setItem('obituary_payload', JSON.stringify(payload));
+  // 送 preview 請求
+  const sp = document.getElementById('prevSpinner');
+  const btn = document.getElementById('previewBtn');
+  sp.style.display='inline-block'; btn.disabled=true;
+  try{
+    const r = await fetch('/api/preview',{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload)
+    });
+    if(!r.ok){ alert('預覽失敗：'+(await r.json()).error); return; }
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    sessionStorage.setItem('preview_url', url);
+    window.location.href = '/preview/'+SID;
+  }finally{
+    sp.style.display='none'; btn.disabled=false;
+  }
+}
+</script>
+</body>
+</html>

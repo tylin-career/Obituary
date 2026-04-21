@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>訃聞自動排版 — 預覽下載</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Noto Serif TC',serif;background:#1a0f0a;color:#f0e6d3;min-height:100vh;display:flex;flex-direction:column}
+header{
+  background:rgba(0,0,0,.4);border-bottom:1px solid rgba(180,140,80,.3);
+  padding:16px 32px;display:flex;align-items:center;gap:16px;
+}
+header h1{font-size:1.1rem;color:#d4a853;letter-spacing:.15em}
+.steps{display:flex;gap:4px;font-size:.78rem;color:#6a4a2a;margin-left:auto}
+.step.active{color:#d4a853}
+.step-sep{color:#3a2510}
+
+.main{flex:1;display:flex;flex-direction:column;align-items:center;padding:36px 24px}
+.preview-frame{
+  width:100%;max-width:1000px;
+  border:1px solid rgba(180,140,80,.3);border-radius:12px;
+  overflow:hidden;background:#111;
+  box-shadow:0 20px 60px rgba(0,0,0,.6);
+}
+.preview-frame img{width:100%;display:block}
+.placeholder{
+  width:100%;aspect-ratio:3508/2480;
+  display:flex;align-items:center;justify-content:center;
+  color:#4a3a2a;font-size:1rem;
+}
+
+.action-bar{
+  margin-top:28px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:center
+}
+.btn{
+  padding:13px 32px;border-radius:8px;font-family:inherit;font-size:.95rem;
+  cursor:pointer;transition:all .3s;display:inline-flex;align-items:center;gap:.5rem;
+}
+.btn-primary{
+  background:linear-gradient(135deg,#8b5e1a,#c4922a);color:#fff;border:none;
+}
+.btn-primary:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 24px rgba(180,120,30,.4)}
+.btn-outline{
+  background:transparent;border:1px solid rgba(180,140,80,.4);color:#b8956a;
+}
+.btn-outline:hover{border-color:#d4a853;color:#d4a853}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+.spinner{width:18px;height:18px;border:2px solid rgba(255,255,255,.3);
+  border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.notice{
+  margin-top:16px;font-size:.82rem;color:#6a4a2a;letter-spacing:.05em;
+}
+</style>
+</head>
+<body>
+<header>
+  <a href="/" style="color:#b8956a;text-decoration:none">← 重新開始</a>
+  <h1>訃聞自動排版系統</h1>
+  <div class="steps">
+    <span class="step">上傳</span><span class="step-sep"> › </span>
+    <span class="step">校正 & 填寫</span><span class="step-sep"> › </span>
+    <span class="step active">下載</span>
+  </div>
+</header>
+
+<div class="main">
+  <div class="preview-frame">
+    <img id="previewImg" src="" alt="訃聞預覽" style="display:none">
+    <div class="placeholder" id="loadingPlaceholder">⏳ 正在載入預覽…</div>
+  </div>
+
+  <div class="action-bar">
+    <button class="btn btn-outline" onclick="goBack()">← 返回修改</button>
+    <button class="btn btn-outline" id="regenBtn" onclick="regen()">🔄 重新產生</button>
+    <button class="btn btn-primary" id="dlJpgBtn" onclick="download('jpg')" disabled>
+      ⬇ 下載 JPG
+    </button>
+    <button class="btn btn-primary" id="dlPdfBtn" onclick="download('pdf')" disabled>
+      ⬇ 下載 PDF
+    </button>
+  </div>
+  <p class="notice">下載的 JPG 為 3508×2480px（A4橫向 300DPI），可直接印刷使用</p>
+</div>
+
+<script>
+const SID = "{{ session_id }}";
+
+window.onload = function(){
+  const url = sessionStorage.getItem('preview_url');
+  if(url){
+    showPreview(url);
+  } else {
+    regen();
+  }
+};
+
+function goBack(){
+  window.location.href = '/edit/' + SID;
+}
+
+function showPreview(url){
+  const img = document.getElementById('previewImg');
+  img.src = url;
+  img.style.display = 'block';
+  document.getElementById('loadingPlaceholder').style.display = 'none';
+  document.getElementById('dlJpgBtn').disabled = false;
+  document.getElementById('dlPdfBtn').disabled = false;
+}
+
+async function regen(){
+  const payload = sessionStorage.getItem('obituary_payload');
+  if(!payload){ alert('找不到資料，請返回填寫'); return; }
+  document.getElementById('loadingPlaceholder').textContent = '⏳ 重新產生中…';
+  document.getElementById('loadingPlaceholder').style.display = 'flex';
+  document.getElementById('previewImg').style.display = 'none';
+  document.getElementById('dlJpgBtn').disabled = true;
+  document.getElementById('dlPdfBtn').disabled = true;
+
+  try{
+    const r = await fetch('/api/preview',{
+      method:'POST', headers:{'Content-Type':'application/json'}, body:payload
+    });
+    if(!r.ok){ alert('預覽失敗：'+(await r.json()).error); return; }
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    sessionStorage.setItem('preview_url', url);
+    showPreview(url);
+  }catch(e){
+    alert('網路錯誤：'+e.message);
+  }
+}
+
+async function download(fmt){
+  const payload = sessionStorage.getItem('obituary_payload');
+  if(!payload){ alert('找不到資料'); return; }
+  const btn = document.getElementById(fmt==='jpg'?'dlJpgBtn':'dlPdfBtn');
+  const origText = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = `<div class="spinner"></div> 產生中…`;
+
+  try{
+    const r = await fetch('/api/generate?format='+fmt,{
+      method:'POST', headers:{'Content-Type':'application/json'}, body:payload
+    });
+    if(!r.ok){ alert('下載失敗：'+(await r.json()).error); return; }
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = fmt==='pdf'?'訃聞.pdf':'訃聞.jpg';
+    a.click();
+    URL.revokeObjectURL(url);
+  }catch(e){
+    alert('網路錯誤：'+e.message);
+  }finally{
+    btn.innerHTML = origText; btn.disabled = false;
+  }
+}
+</script>
+</body>
+</html>

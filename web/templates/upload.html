@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>訃聞自動排版系統 — 上傳表格</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Noto Serif TC',serif;
+    background:linear-gradient(135deg,#1a0f0a 0%,#2d1a0e 50%,#1a0f0a 100%);
+    min-height:100vh;display:flex;align-items:center;justify-content:center;
+    color:#f0e6d3;
+  }
+  .card{
+    background:rgba(255,248,235,0.06);
+    border:1px solid rgba(180,140,80,0.4);
+    border-radius:16px;
+    padding:56px 64px;
+    max-width:640px;width:90%;
+    backdrop-filter:blur(10px);
+    box-shadow:0 20px 60px rgba(0,0,0,0.5);
+    text-align:center;
+  }
+  h1{font-size:2rem;color:#d4a853;letter-spacing:.2em;margin-bottom:.4em}
+  .subtitle{color:#b8956a;font-size:.95rem;letter-spacing:.1em;margin-bottom:2.5em}
+  .drop-zone{
+    border:2px dashed rgba(180,140,80,0.5);
+    border-radius:12px;padding:48px 32px;
+    cursor:pointer;transition:all .3s;position:relative;
+    background:rgba(0,0,0,0.2);
+  }
+  .drop-zone:hover,.drop-zone.dragover{
+    border-color:#d4a853;background:rgba(212,168,83,0.08);
+  }
+  .drop-zone input[type=file]{
+    position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;
+  }
+  .drop-icon{font-size:3.5rem;margin-bottom:1rem;opacity:.7}
+  .drop-text{color:#c8a87a;font-size:1rem;line-height:1.8}
+  .drop-hint{color:#8a6a4a;font-size:.82rem;margin-top:.5rem}
+  .preview-container{margin-top:1.5rem;display:none}
+  .preview-container img{
+    max-width:100%;border-radius:8px;
+    border:1px solid rgba(180,140,80,0.3);
+  }
+  .btn{
+    display:inline-flex;align-items:center;gap:.5rem;
+    margin-top:1.8rem;padding:14px 40px;
+    background:linear-gradient(135deg,#8b5e1a,#c4922a);
+    color:#fff;border:none;border-radius:8px;
+    font-family:inherit;font-size:1rem;letter-spacing:.1em;
+    cursor:pointer;transition:all .3s;
+  }
+  .btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 24px rgba(180,120,30,0.4)}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .spinner{display:none;width:20px;height:20px;border:2px solid rgba(255,255,255,.3);
+    border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .msg{margin-top:1rem;padding:10px 16px;border-radius:6px;font-size:.9rem;display:none}
+  .msg.error{background:rgba(180,40,40,.15);border:1px solid rgba(180,40,40,.4);color:#f08080}
+  .msg.warn{background:rgba(180,140,30,.12);border:1px solid rgba(180,140,30,.4);color:#d4b860}
+  .steps{display:flex;justify-content:center;gap:0;margin-bottom:2rem}
+  .step{display:flex;align-items:center;gap:.3rem;font-size:.8rem;color:#6a4a2a}
+  .step.active{color:#d4a853}
+  .step-dot{width:8px;height:8px;border-radius:50%;background:#3a2510}
+  .step.active .step-dot{background:#d4a853}
+  .step-line{width:32px;height:1px;background:#3a2510;margin:0 4px}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="steps">
+    <div class="step active"><div class="step-dot"></div>上傳表格</div>
+    <div class="step-line"></div>
+    <div class="step"><div class="step-dot"></div>校正資料</div>
+    <div class="step-line"></div>
+    <div class="step"><div class="step-dot"></div>下載訃聞</div>
+  </div>
+  <div class="drop-icon">📄</div>
+  <h1>訃聞自動排版</h1>
+  <p class="subtitle">上傳手寫家屬基本資料表，自動產生傳統訃聞</p>
+
+  <div class="drop-zone" id="dropZone">
+    <input type="file" id="fileInput" accept="image/*">
+    <div class="drop-text">拖曳圖片至此，或點擊選擇檔案</div>
+    <div class="drop-hint">支援 JPG、PNG（請確保照片清晰）</div>
+  </div>
+
+  <div class="preview-container" id="previewBox">
+    <img id="previewImg" src="" alt="預覽">
+  </div>
+
+  <div class="msg" id="msgBox"></div>
+
+  <button class="btn" id="submitBtn" disabled onclick="submitOcr()">
+    <div class="spinner" id="spinner"></div>
+    <span id="btnText">開始辨識</span>
+  </button>
+</div>
+
+<script>
+const dropZone=document.getElementById('dropZone');
+const fileInput=document.getElementById('fileInput');
+const previewBox=document.getElementById('previewBox');
+const previewImg=document.getElementById('previewImg');
+const submitBtn=document.getElementById('submitBtn');
+const spinner=document.getElementById('spinner');
+const btnText=document.getElementById('btnText');
+const msgBox=document.getElementById('msgBox');
+let selectedFile=null;
+
+['dragover','dragleave','drop'].forEach(e=>dropZone.addEventListener(e,ev=>{
+  ev.preventDefault();
+  if(e==='dragover')dropZone.classList.add('dragover');
+  else dropZone.classList.remove('dragover');
+  if(e==='drop'&&ev.dataTransfer.files[0])handleFile(ev.dataTransfer.files[0]);
+}));
+fileInput.addEventListener('change',e=>{if(e.target.files[0])handleFile(e.target.files[0])});
+
+function handleFile(f){
+  selectedFile=f;
+  const url=URL.createObjectURL(f);
+  previewImg.src=url;
+  previewBox.style.display='block';
+  submitBtn.disabled=false;
+  msgBox.style.display='none';
+}
+
+async function submitOcr(){
+  if(!selectedFile)return;
+  setLoading(true);
+  const fd=new FormData();
+  fd.append('image',selectedFile);
+  try{
+    const r=await fetch('/api/ocr',{method:'POST',body:fd});
+    const data=await r.json();
+    if(!r.ok){showMsg(data.error||'辨識失敗','error');return;}
+    if(data.warnings?.length)showMsg('⚠ '+data.warnings.join('；'),'warn');
+    window.location.href=data.redirect;
+  }catch(e){
+    showMsg('網路錯誤：'+e.message,'error');
+  }finally{setLoading(false);}
+}
+
+function setLoading(b){
+  submitBtn.disabled=b;
+  spinner.style.display=b?'block':'none';
+  btnText.textContent=b?'辨識中…':'開始辨識';
+}
+function showMsg(text,type){
+  msgBox.textContent=text;msgBox.className='msg '+type;msgBox.style.display='block';
+}
+</script>
+</body>
+</html>
