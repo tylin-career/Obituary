@@ -749,7 +749,7 @@ copy .env.example .env       # 填入 OPENAI_API_KEY
 python main.py --input input/1_input.jpg --output generated/1_result.jpg
 
 # Web 介面
-python app.py                # → http://localhost:5000
+python app.py                # → http://localhost:5001
 ```
 
 ---
@@ -772,3 +772,62 @@ python app.py                # → http://localhost:5000
 - `test_ocr.py`：辨識 JSON vs 人工標註
 - `test_generator.py`：產出文案 vs output 解讀
 - `test_renderer.py`：產出圖片人工目視確認
+
+---
+
+## 14. 開發陷阱與踩坑紀錄（Lessons Learned）
+
+> 此章節記錄開發過程中反覆遇到的問題，避免日後重蹈覆轍。
+
+### 14.1 Windows / PowerShell 環境
+
+| 陷阱 | 說明 | 正確做法 |
+|------|------|----------|
+| **`&&` 語法不支援** | PowerShell 不支援 `&&` 串接指令（Bash 語法），會報 `ParserError` | 使用 `;` 分號串接指令 |
+| **console 中文亂碼** | PowerShell 預設用 `cp950` 編碼，Python `print()` 含 emoji（✅❌）會 crash `UnicodeEncodeError` | Python 腳本的終端輸出避免使用 emoji，改用 `[PASS]`/`[FAIL]` 等純 ASCII 標記 |
+| **`.env` 檔案編碼** | VS Code 或 PowerShell `Out-File` 可能存成 UTF-8 BOM 或 UTF-16，導致 `python-dotenv` 讀取 API Key 時夾帶隱形字元 | `.env` 一律存為 **ASCII** 或 **UTF-8 without BOM**；金鑰行不加引號、不加註解、不加尾部空格 |
+
+### 14.2 Flask 啟動
+
+| 陷阱 | 說明 | 正確做法 |
+|------|------|----------|
+| **Port 5000 被佔用** | Windows 上 Port 5000 可能被系統服務佔用（如 Bonjour），報「連線遭拒」 | 預設使用 **Port 5001**（`app.run(port=5001)`） |
+| **`use_reloader=True` 在 Windows 崩潰** | Flask Debug 模式的 auto-reloader 在 Windows 上偶爾導致連線中斷 | 使用 `use_reloader=False`：`app.run(debug=True, port=5001, use_reloader=False)` |
+| **修改 `.env` 後服務未重啟** | 因關閉了 auto-reloader，修改環境變數、config 或模板後不會自動生效 | 手動重啟：先 `Stop-Process` 殺掉佔用 port 的程序，再重新 `python app.py` |
+
+### 14.3 OpenAI API
+
+| 陷阱 | 說明 | 正確做法 |
+|------|------|----------|
+| **API Key 格式錯誤** | `.env` 中金鑰後面帶了 `# 註解` 或空格，會被一起當作 key 送出，回報 401 | `.env` 中 API Key 那一行**只有** `OPENAI_API_KEY=sk-proj-...`，不加任何後綴 |
+| **模型名稱打錯** | 曾誤用 `gpt-4.1-mini`（不存在），正確名稱有 `gpt-4o`、`gpt-4o-mini` 等 | `config.py` 中用字串常量 `OPENAI_MODEL = "gpt-4o-mini"`，不要使用 list 索引等花式寫法 |
+| **新金鑰測試流程** | 直接跑主程式失敗時難以判斷是 key 問題還是程式問題 | 先用 `scratch/check_key.py` 獨立測試金鑰是否有效，確認 ✅ 後再重啟服務 |
+
+### 14.4 前端（瀏覽器端）
+
+| 陷阱 | 說明 | 正確做法 |
+|------|------|----------|
+| **Blob URL 跨頁失效** | `URL.createObjectURL()` 產生的 blob URL 存入 `sessionStorage`，導航到新頁面後 blob 已被 GC，圖片無法顯示 | **不要跨頁傳 blob URL**。只跨頁傳 JSON payload（`sessionStorage`），目標頁面進入後重新 `fetch()` API 產生新圖 |
+| **`<a>.click()` 下載不觸發** | 某些瀏覽器要求 `<a>` 元素必須在 DOM 中才能點擊觸發下載 | 下載前先 `document.body.appendChild(a)`，click 後再 `removeChild(a)` |
+| **錯誤處理不足** | 前端 `fetch()` 失敗只用 `alert()` 通知，使用者體驗差 | 頁面內顯示錯誤訊息 + **重試按鈕**，避免使用者需要手動重新整理 |
+
+### 14.5 開發啟動 SOP（供快速參考）
+
+```powershell
+# 1. 進入專案目錄
+cd d:\codeFactory\Obituary
+
+# 2. 啟動虛擬環境（可選，直接用 venv\Scripts\python 也行）
+venv\Scripts\activate
+
+# 3. 測試 API Key 是否有效
+python scratch\check_key.py
+
+# 4. 啟動服務
+python app.py
+# → 瀏覽器開啟 http://127.0.0.1:5001
+
+# 5. 關閉服務
+# PowerShell:
+$p = (Get-NetTCPConnection -LocalPort 5001 -EA 0).OwningProcess; Stop-Process -Id $p -Force
+```
