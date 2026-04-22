@@ -9,7 +9,7 @@
        │
        ▼
  ┌─────────────┐
- │ AI Vision    │  GPT-4o 辨識手寫 → 結構化 JSON
+ │ AI Vision    │  GPT-4o-mini 辨識手寫 → 結構化 JSON
  │ OCR 辨識     │  自動判斷表格版本 A/B
  └──────┬──────┘
         │
@@ -20,20 +20,31 @@
  └──────┬──────┘
         │
         ▼
- ┌─────────────┐
- │ 文案生成      │  依 宗教×性別×稱謂風格 選模板
- │ (Jinja2)     │  數字→國字、日期格式化、家屬排序
+ ═══════════════════════════════════════════════
+ ║         新渲染管線（兩步驟 AI 驅動）         ║
+ ═══════════════════════════════════════════════
+        │
+ ┌──────┴──────┐
+ │ Step 1       │  GPT-4o-mini 依照結構化資料 + 範例模板
+ │ 文案生成 (AI) │  產出完整訃聞純文字內容
+ │              │  輸出：各區塊分段文字 (JSON)
  └──────┬──────┘
         │
         ▼
  ┌─────────────┐
- │ 排版渲染      │  中文直書(右→左) + 背景圖合成
- │ (Pillow)     │  輸出 3508×2480px (A4橫向 300DPI)
+ │ Step 2       │  GPT-4o-mini 根據文字 + 版面規格
+ │ 圖片生成 (AI) │  產出完整 HTML/CSS 直書排版
+ │              │  Playwright 截圖 → JPG/PDF
  └──────┬──────┘
         │
         ▼
   下載 JPG / PDF
 ```
+
+> ⚠️ **架構變更紀錄 (2026-04-22)**
+> 原本使用 Jinja2 模板 + Pillow 逐字座標繪製，但因中文直書座標計算
+> 導致嚴重的文字重疊問題。改為兩步驟 AI 管線：
+> Step 1) GPT 生成文案 → Step 2) GPT 生成 HTML 排版 → Playwright 截圖。
 
 ---
 
@@ -163,6 +174,12 @@
 ---
 
 ## 5. 文案生成規則 (核心邏輯)
+
+> **實作方式：Step 1 — GPT-4o-mini AI 生成**
+>
+> 不再使用 Jinja2 模板引擎，改由 GPT-4o-mini 根據 `ObituaryRequest` 結構化資料，
+> 參照下方模板範例，產出完整訃聞文案。AI 可以自然處理語序調整、敬語銜接、
+> 數字國字轉換等複雜邏輯，免去人工規則維護。
 
 ### 5.1 稱謂模式選擇
 
@@ -564,23 +581,130 @@ Page 3: 預覽+下載 (preview.html)
 
 | 層 | 技術 | 理由 |
 |----|------|------|
-| OCR | OpenAI GPT-4o Vision API | 手寫中文最高精度；能理解表格結構語意 |
+| OCR | OpenAI GPT-4o-mini Vision | 手寫中文辨識；能理解表格結構語意；成本較低 |
 | 資料驗證 | Pydantic v2 | 強型別 + 自動 JSON 序列化 |
-| 文案模板 | Jinja2 | 依條件動態組合文案段落 |
-| 排版渲染 | Pillow (PIL) | 逐字繪製直書文字，精確座標控制 |
+| **文案生成** | **OpenAI GPT-4o-mini** | **AI 直接產出訃聞全文，取代 Jinja2 模板** |
+| **排版渲染** | **OpenAI GPT-4o-mini + Playwright** | **AI 產出 HTML/CSS 直書排版 → 截圖為圖片** |
 | PDF輸出 | img2pdf | 輕量 JPG→PDF |
 | Web框架 | Flask | 快速開發 MVP |
 | 字型 | 標楷體 `kaiu.ttf` | Windows 內建，訃聞標準字型 |
+| 瀏覽器引擎 | Playwright (Chromium) | 精確渲染 CSS vertical-rl 直書排版 |
 
-### 9.2 備選方案
+### 9.2 兩步驟 AI 管線詳細設計
 
-若 Pillow 直書排版效果不理想，可改用 **HTML/CSS 方案**：
+#### Step 1：文案生成 (GPT-4o-mini)
+
 ```
-HTML (writing-mode: vertical-rl) + CSS 排版
-  → Playwright 截圖為 PNG
-  → 轉 JPG/PDF
+輸入：ObituaryRequest (結構化 JSON)
+  ├─ 亡者資料 (姓名/性別/年齡/宗教/生卒日期)
+  ├─ 儀式資訊 (日期/地點/時間)
+  ├─ 家屬列表 (稱謂+姓名)
+  └─ 風格設定 (稱謂模式/背景模板)
+
+處理：
+  ├─ System Prompt: 定義角色 + 格式要求
+  ├─ Few-shot: 附帶 4 套範例 (模板 A/B/C/D)
+  └─ 要求輸出 JSON 格式的分段文字
+
+輸出：JSON
+  {
+    "header": "煙親戚友鄉學寅世",
+    "title": "我們最摯愛的父親陳伯言先生，",
+    "body_paragraphs": [
+      "於中華民國一一五年四月八日祥和寧靜地辭世，",
+      "距生於民國十五年二月十四日，走完了一百零一年人生歲月。",
+      ...
+    ],
+    "ceremony_text": "謹擇於民國...【至仁二廳】...",
+    "thanks_text": "我們衷心感謝諸位長輩...",
+    "family_groups": [
+      {"role": "護喪妻", "names": ["藍少文"]},
+      {"role": "孝男",   "names": ["陳隆昌"]},
+      ...
+    ],
+    "sign_off": "同 泣 啟",
+    "decline_section": "懇辭\n奠儀\n花陣車\n頭奠\n塔儀",
+    "bottom_note": "（族繁不及備載）"
+  }
 ```
-優點：CSS 排版的彈性和可維護性更好。缺點：多一層 Playwright 依賴。
+
+**Step 1 Prompt 設計重點：**
+- 明確要求數字→國字轉換規則（年份逐字、「廿」的使用、「有」字用法）
+- 附帶 4 套範例作為 few-shot（模板 A~D 的完整文案）
+- 要求回傳 JSON 格式，不要自由格式文字
+- 強調稱謂模式選擇邏輯（intimate/formal/buddhist）
+
+#### Step 2：圖片生成 — HTML/CSS 排版 (GPT-4o-mini + Playwright)
+
+```
+輸入：Step 1 的 JSON 文字 + 排版規格
+  ├─ 圖片尺寸：3508×2480px (A4 橫向 300DPI)
+  ├─ 背景模板 ID
+  ├─ 字型：標楷體 (kaiu.ttf)
+  └─ 版面分區比例（4.2 節定義）
+
+處理：
+  ├─ System Prompt: HTML/CSS 排版專家
+  ├─ 要求產出完整的單一 HTML 檔案
+  ├─ 使用 CSS writing-mode: vertical-rl 實現直書
+  ├─ 使用 @font-face 載入標楷體
+  └─ 精確控制每個區塊的位置與字號
+
+輸出：完整 HTML 字串
+  → Playwright 開啟 HTML
+  → 設定 viewport 為 3508×2480
+  → 截圖為 PNG → 轉存 JPG/PDF
+```
+
+**Step 2 Prompt 設計重點：**
+- 提供精確的 CSS 排版規格（字號、間距、顏色、區塊位置）
+- 要求使用 `writing-mode: vertical-rl` + `text-orientation: upright`
+- 背景圖以 CSS `background-image` 載入
+- 產出的 HTML 必須是 self-contained（行內 CSS，無外部依賴）
+- 字型透過 `@font-face` 指定本地 `kaiu.ttf` 路徑
+
+#### 管線流程圖
+
+```
+ObituaryRequest (JSON)
+     │
+     ├──→ GPT-4o-mini [Step 1: 文案生成]
+     │         │
+     │    分段文字 JSON
+     │         │
+     │         ├──→ GPT-4o-mini [Step 2: HTML 排版]
+     │         │         │
+     │         │    完整 HTML 字串
+     │         │         │
+     │         │    Playwright.screenshot()
+     │         │         │
+     │         │    PNG/JPG (3508×2480)
+     │         │         │
+     │    ┌────┴────┐
+     │    │ 預覽縮圖  │ → /api/preview
+     │    │ 完整 JPG  │ → /api/generate?format=jpg
+     │    │ PDF      │ → /api/generate?format=pdf
+     │    └─────────┘
+     │
+     └──→ [快取: 相同 payload 不重複生成]
+```
+
+### 9.3 成本估算
+
+| 步驟 | 模型 | 預估 Token | 單價 (USD) | 每次成本 |
+|------|------|-----------|-----------|----------|
+| OCR | GPT-4o-mini (Vision) | ~800 in + ~500 out | $0.15/1M in, $0.60/1M out | ~$0.0004 |
+| Step 1 文案 | GPT-4o-mini | ~2000 in + ~800 out | 同上 | ~$0.0008 |
+| Step 2 HTML | GPT-4o-mini | ~3000 in + ~2000 out | 同上 | ~$0.0017 |
+| **合計** | | | | **~$0.003/份** |
+
+> 每份訃聞約 0.3 美分（約 NT$0.1），成本極低。
+
+### 9.4 備選方案（fallback）
+
+若 GPT-4o-mini 產出的 HTML 排版品質不穩定，可退回到：
+- **方案 B**：GPT 僅負責 Step 1 文案，Step 2 改用固定的 HTML 模板 + Jinja2 填值
+- **方案 C**：恢復 Pillow 渲染（需修正座標計算邏輯）
 
 ---
 
@@ -653,64 +777,69 @@ Obituary/
 
 ## 11. MVP 開發計劃
 
-### Phase 1：OCR 辨識 ⭐
+### Phase 1：OCR 辨識 ✅ 已完成
 
 ```
 輸入：手寫表格 JPG
 輸出：結構化 JSON (DeceasedInfo + FamilyMember[])
 ```
 
-- [ ] `models/obituary.py` — Pydantic 模型
-- [ ] `ocr/prompts.py` — Vision AI prompt
-- [ ] `ocr/engine.py` — API 呼叫 + JSON 解析
-- [ ] `ocr/validator.py` — 交叉驗證（年齡 vs 日期差）
+- [x] `models/obituary.py` — Pydantic 模型
+- [x] `ocr/prompts.py` — Vision AI prompt
+- [x] `ocr/engine.py` — API 呼叫 + JSON 解析
+- [x] `ocr/validator.py` — 交叉驗證（年齡 vs 日期差）
 - [ ] `tests/test_ocr.py` — 4 份樣本測試
 
 **驗收**：4 份樣本辨識準確率 ≥ 90%
 
-### Phase 2：文案生成
+### Phase 2：AI 文案生成 (Step 1) ⭐ 重構中
 
 ```
 輸入：ObituaryRequest (JSON)
-輸出：訃聞全文字串（含段落分隔）
+輸出：訃聞分段文字 (JSON)
+模型：GPT-4o-mini
 ```
 
-- [ ] `generator/number_utils.py` — 數字/日期工具
-- [ ] `generator/family_sorter.py` — 家屬排序
-- [ ] `generator/templates/*.j2` — 4 套 Jinja2 模板
-- [ ] `generator/text_generator.py` — 模板選擇 + 渲染
-- [ ] `tests/test_generator.py` + `tests/test_number_utils.py`
+- [ ] `generator/ai_text_generator.py` — GPT-4o-mini 文案生成（取代舊 rule-based 版本）
+- [ ] `generator/prompts.py` — Step 1 System Prompt + Few-shot 範例
+- [x] `generator/number_utils.py` — 數字/日期工具（保留，供 prompt 範例參考）
+- [x] `generator/family_sorter.py` — 家屬排序（保留，作為前處理）
+- [ ] `tests/test_ai_generator.py` — 4 份樣本文案驗證
 
-**驗收**：4 份樣本文案與 output 對照，措辭邏輯正確
+**驗收**：AI 產出的文案與 4 份參考樣本在措辭、數字轉換、格式上一致
 
-### Phase 3：排版渲染 ⭐
+### Phase 3：AI 圖片生成 (Step 2) ⭐ 重構中
 
 ```
-輸入：文案字串 + 背景模板ID + 家屬資料
+輸入：Step 1 分段文字 JSON + 背景模板ID + 版面規格
 輸出：3508×2480 JPG + PDF
+模型：GPT-4o-mini（生成 HTML/CSS）+ Playwright（截圖）
 ```
 
-- [ ] `renderer/layout_engine.py` — 直書座標計算
-- [ ] `renderer/compositor.py` — 版面合成
-- [ ] `renderer/pdf_export.py` — PDF 輸出
-- [ ] `assets/` — 背景圖 + 字型 + 元素
-- [ ] `tests/test_renderer.py`
+- [ ] `renderer/ai_html_generator.py` — GPT-4o-mini 產出 HTML/CSS
+- [ ] `renderer/html_renderer.py` — Playwright 截圖引擎
+- [x] `renderer/pdf_export.py` — PDF 輸出（保留）
+- [ ] `renderer/prompts.py` — Step 2 System Prompt + 排版規格
+- [ ] `assets/backgrounds/` — 背景圖（CSS background-image 使用）
+- [ ] `tests/test_html_renderer.py` — 視覺比對測試
 
-**驗收**：產出圖片與參考樣本視覺相似，具專業可用水準
+**驗收**：
+  1. 無文字重疊
+  2. 中文直書由右至左排列正確
+  3. 產出圖片與參考樣本版面一致
+  4. 字型為標楷體
 
-### Phase 4：Web 介面
+### Phase 4：Web 介面 ✅ 已完成（待接新管線）
 
 ```
 完整使用者流程：上傳 → 校正 → 填寫 → 預覽 → 下載
 ```
 
-- [ ] `app.py` — Flask + API 路由
-- [ ] `web/templates/upload.html`
-- [ ] `web/templates/edit.html`
-- [ ] `web/templates/preview.html`
-- [ ] `web/static/` — CSS/JS
-
-**驗收**：完整端到端流程可正常操作
+- [x] `app.py` — Flask + API 路由（需更新預覽/生成 API 接新管線）
+- [x] `web/templates/upload.html`
+- [x] `web/templates/edit.html`
+- [x] `web/templates/preview.html`
+- [ ] 整合測試：新管線 + Web UI 端到端驗證
 
 ---
 
