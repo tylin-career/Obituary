@@ -70,8 +70,18 @@ header h1{font-size:1.1rem;color:#d4a853;letter-spacing:.15em}
 
 <div class="main">
   <div class="preview-frame">
-    <img id="previewImg" src="" alt="訃聞預覽" style="display:none">
-    <div class="placeholder" id="loadingPlaceholder">⏳ 正在載入預覽…</div>
+    <img id="previewImg" src="" alt="訃聞預覽" style="display:none;width:100%;display:none">
+    <div class="placeholder" id="loadingPlaceholder">
+      <div style="text-align:center">
+        <div class="spinner" id="mainSpinner" style="width:40px;height:40px;margin:0 auto 16px;border-width:3px"></div>
+        <div id="loadingText" style="color:#b8956a">正在產生預覽…</div>
+      </div>
+    </div>
+    <div id="errorBox" style="display:none;padding:32px;text-align:center;color:#f08080">
+      <div style="font-size:2rem;margin-bottom:12px">⚠️</div>
+      <div id="errorMsg" style="margin-bottom:16px"></div>
+      <button class="btn btn-outline" onclick="regen()" style="display:inline-flex">重試</button>
+    </div>
   </div>
 
   <div class="action-bar">
@@ -91,73 +101,123 @@ header h1{font-size:1.1rem;color:#d4a853;letter-spacing:.15em}
 const SID = "{{ session_id }}";
 
 window.onload = function(){
-  const url = sessionStorage.getItem('preview_url');
-  if(url){
-    showPreview(url);
-  } else {
-    regen();
-  }
+  // 每次進入頁面都重新呼叫 API，確保圖片最新且不依賴 blob URL 存活
+  regen();
 };
 
 function goBack(){
   window.location.href = '/edit/' + SID;
 }
 
-function showPreview(url){
+function showPreview(blobUrl){
   const img = document.getElementById('previewImg');
-  img.src = url;
-  img.style.display = 'block';
+  img.onload = function(){
+    // 圖片載入後才切換顯示
+    document.getElementById('loadingPlaceholder').style.display = 'none';
+    document.getElementById('errorBox').style.display = 'none';
+    img.style.display = 'block';
+    document.getElementById('dlJpgBtn').disabled = false;
+    document.getElementById('dlPdfBtn').disabled = false;
+  };
+  img.onerror = function(){
+    showError('圖片 URL 無效，請重試。');
+  };
+  img.src = blobUrl;
+}
+
+function showError(msg){
   document.getElementById('loadingPlaceholder').style.display = 'none';
-  document.getElementById('dlJpgBtn').disabled = false;
-  document.getElementById('dlPdfBtn').disabled = false;
+  document.getElementById('previewImg').style.display = 'none';
+  const box = document.getElementById('errorBox');
+  document.getElementById('errorMsg').textContent = msg;
+  box.style.display = 'block';
 }
 
 async function regen(){
   const payload = sessionStorage.getItem('obituary_payload');
-  if(!payload){ alert('找不到資料，請返回填寫'); return; }
-  document.getElementById('loadingPlaceholder').textContent = '⏳ 重新產生中…';
+  if(!payload){
+    showError('找不到訃聞資料。請點擊「返回修改」重新填寫並預覽。');
+    return;
+  }
+
+  // 重置 UI
   document.getElementById('loadingPlaceholder').style.display = 'flex';
+  document.getElementById('loadingText').textContent = '正在產生預覽…';
+  document.getElementById('mainSpinner').style.display = 'block';
   document.getElementById('previewImg').style.display = 'none';
+  document.getElementById('errorBox').style.display = 'none';
   document.getElementById('dlJpgBtn').disabled = true;
   document.getElementById('dlPdfBtn').disabled = true;
 
   try{
     const r = await fetch('/api/preview',{
-      method:'POST', headers:{'Content-Type':'application/json'}, body:payload
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: payload,
     });
-    if(!r.ok){ alert('預覽失敗：'+(await r.json()).error); return; }
+
+    if(!r.ok){
+      let errMsg = `伺服器回應 HTTP ${r.status}`;
+      try{
+        const errJson = await r.json();
+        errMsg = errJson.error || errMsg;
+      } catch(_){}
+      showError('預覽失敗：' + errMsg);
+      return;
+    }
+
+    const contentType = r.headers.get('Content-Type') || '';
+    if(!contentType.includes('image')){
+      showError('伺服器回傳非圖片內容，請重試。');
+      return;
+    }
+
     const blob = await r.blob();
+    if(blob.size < 5000){
+      showError('收到的圖片資料異常（過小），請重試。');
+      return;
+    }
+
     const url = URL.createObjectURL(blob);
-    sessionStorage.setItem('preview_url', url);
     showPreview(url);
+
   }catch(e){
-    alert('網路錯誤：'+e.message);
+    showError('網路錯誤：' + e.message + '（請確認伺服器是否正在運行）');
   }
 }
 
 async function download(fmt){
   const payload = sessionStorage.getItem('obituary_payload');
-  if(!payload){ alert('找不到資料'); return; }
+  if(!payload){ alert('找不到資料，請返回重新填寫'); return; }
   const btn = document.getElementById(fmt==='jpg'?'dlJpgBtn':'dlPdfBtn');
-  const origText = btn.innerHTML;
+  const origHTML = btn.innerHTML;
   btn.disabled = true;
-  btn.innerHTML = `<div class="spinner"></div> 產生中…`;
+  btn.innerHTML = '<div class="spinner"></div> 產生中…';
 
   try{
     const r = await fetch('/api/generate?format='+fmt,{
       method:'POST', headers:{'Content-Type':'application/json'}, body:payload
     });
-    if(!r.ok){ alert('下載失敗：'+(await r.json()).error); return; }
+    if(!r.ok){
+      let msg = `HTTP ${r.status}`;
+      try{ msg = (await r.json()).error || msg; }catch(_){}
+      alert('下載失敗：' + msg);
+      return;
+    }
     const blob = await r.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = fmt==='pdf'?'訃聞.pdf':'訃聞.jpg';
+    a.href = url;
+    a.download = fmt==='pdf' ? '訃聞.pdf' : '訃聞.jpg';
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
   }catch(e){
-    alert('網路錯誤：'+e.message);
+    alert('網路錯誤：' + e.message);
   }finally{
-    btn.innerHTML = origText; btn.disabled = false;
+    btn.innerHTML = origHTML;
+    btn.disabled = false;
   }
 }
 </script>

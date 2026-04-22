@@ -12,7 +12,7 @@ GENERATED_DIR.mkdir(exist_ok=True)
 
 # OpenAI
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
-OPENAI_MODEL = "gpt-4o"
+OPENAI_MODEL = "gpt-4o-mini"
 
 # 字型
 FONT_PATH = os.getenv("FONT_PATH", "C:/Windows/Fonts/kaiu.ttf")
