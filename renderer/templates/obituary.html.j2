@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<title>訃聞</title>
+<style>
+  {% if font_url %}
+  @font-face {
+    font-family: "Kaiu";
+    src: url("{{ font_url }}") format("truetype");
+    font-weight: normal;
+    font-style: normal;
+    font-display: block;
+  }
+  {% endif %}
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: {{ width }}px;
+    height: {{ height }}px;
+    margin: 0; padding: 0;
+    overflow: hidden;
+    font-family: "Kaiu", "DFKai-SB", "BiauKai", "標楷體", serif;
+    color: #1a1a1a;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+  }
+
+  .canvas {
+    position: relative;
+    width: {{ width }}px;
+    height: {{ height }}px;
+    background: {% if background_url %}url("{{ background_url }}") center / cover no-repeat{% else %}linear-gradient(135deg, #f5e8c8 0%, #ede0c0 100%){% endif %};
+    display: grid;
+    /* L→R: 左panel(聞字、懇辭) | 家屬(中) | 主文(右；vertical-rl 從最右開始讀) */
+    grid-template-columns: 22% 31% 47%;
+    grid-template-rows: 8% 84% 4% 4%;
+    grid-template-areas:
+      "left   header  header"
+      "left   family  body"
+      "left   signoff signoff"
+      "left   bottom  bottom";
+  }
+
+  .canvas::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 250, 240, 0.38);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .canvas > * { position: relative; z-index: 1; }
+
+  .left-panel {
+    grid-area: left;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 5%;
+    gap: 3%;
+    overflow: hidden;          /* 防止子元素超出 canvas 邊界 */
+    min-height: 0;             /* flex child 不撐破 grid row */
+  }
+
+  .wen {
+    width: clamp(220px, 78%, 370px);
+    aspect-ratio: 1 / 1;
+    display: flex; align-items: center; justify-content: center;
+    font-size: {{ fs.wen | pt }};
+    font-weight: 700; color: #1a1a1a;
+    background: rgba(255, 250, 240, 0.5);
+    box-shadow: 0 0 0 3px #2a1a0a, 0 0 0 7px rgba(255,250,240,0.5), 0 0 0 10px #2a1a0a;
+    overflow: hidden;
+    flex-shrink: 0;
+    {% if wen_circle %}border-radius: 50%;{% endif %}
+  }
+
+  .subtitle {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    line-height: 1.0;
+    display: flex; align-items: center;
+    margin-top: 2%;
+  }
+  .subtitle .ch1 { color: #c4322a; font-size: {{ fs.subtitle | pt }}; font-weight: 700; }
+  .subtitle .ch2 { font-size: {{ fs.subtitle_ai | pt }}; font-weight: 700; color: #1a1a1a; }
+  .subtitle .ch3, .subtitle .ch4 { font-size: {{ fs.subtitle | pt }}; color: #1a1a1a; }
+
+  .decline {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-size: {{ fs.decline | pt }};
+    line-height: 1.7; color: #1a1a1a;
+    direction: ltr; white-space: pre-wrap;
+    margin-top: auto;
+    padding-bottom: 4%;        /* 縮小底部 padding，避免文字超出 canvas */
+    overflow: hidden;          /* 萬一內容過長仍不溢出 */
+    max-height: 45%;           /* 懇辭最多佔左側面板 45% 高度 */
+  }
+
+  .header {
+    grid-area: header;
+    align-self: center; text-align: center;
+    color: #8B0000;
+    font-size: {{ fs.header | pt }};
+    letter-spacing: 0.3em; font-weight: 700;
+    padding: 0 2%;
+  }
+
+  .body {
+    grid-area: body;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-size: {{ fs.body | pt }};
+    line-height: 1.55; letter-spacing: 0.02em;
+    color: #1a1a1a; direction: ltr;
+    overflow: hidden; padding: 1% 2% 1% 1%;
+    line-break: strict;          /* 行首禁則：，。不得在欄首 */
+    word-break: normal;          /* 允許中文字符在欄底換欄，keep-all 在 vertical-rl 會禁止換欄 */
+  }
+  .body .title {
+    font-size: 1.08em;
+    font-weight: 700; margin-left: 1.5em; color: #1a1a1a;
+  }
+  /* para-major：主要段落（死亡/出生/感懷/日期/感謝），較大欄間距 */
+  .body .para-major { margin-left: 1.1em; }
+  /* para-sub：儀式子項目（場地/地址/廳名/時間），緊接主要項目 */
+  .body .para-sub   { margin-left: 0.4em; }
+  /* 不可跨欄詞組：日期、時間、地址等 */
+  .nobr { white-space: nowrap; }
+  .body .hall {
+    font-size: {{ fs.hall | pt }};
+    font-weight: 700; color: #1a1a1a;
+    background: rgba(255, 250, 240, 0.75);
+    padding: 8px 6px; border: 1px solid rgba(0,0,0,0.15);
+    white-space: nowrap;
+  }
+
+  .family {
+    grid-area: family;
+    writing-mode: vertical-rl;
+    text-orientation: upright; direction: ltr;
+    overflow: hidden; padding: 1% 2% 0 1%;
+    background: rgba(255, 250, 240, 0.55);   /* 半透明白底：壓住山水，提升字可讀性 */
+    /* 階梯式高度：每 group 依 generation 計算 padding-top；min-gen 由資料層決定 */
+    --family-step: 160px;     /* 每個世代差距的 padding-top 步進，autofit 可調整 */
+    --min-gen: {{ family_min_gen }};
+  }
+  .family .group {
+    display: inline-block;
+    margin-left: 18px;
+    vertical-align: bottom;        /* 底部對齊：所有 group 底部相平，padding-top 把高輩分頂高 */
+    /* (gen - min_gen) * step：gen 越大 padding-top 越多 → box 越高 → 視覺上向上頂出 */
+    padding-top: calc((var(--gen, 0) - var(--min-gen)) * var(--family-step));
+  }
+  .family .role  { font-size: {{ fs.family_role | pt }}; color: #444; margin-bottom: 6px; }
+  .family .name  { font-size: {{ fs.family_name | pt }}; font-weight: 700; color: #1a1a1a; margin-left: 4px; }
+  .family .note  { font-size: {{ fs.family_note | pt }}; color: #666; }
+
+  .signoff {
+    grid-area: signoff;
+    display: flex; justify-content: space-evenly; align-items: center;
+    font-size: {{ fs.signoff | pt }};
+    color: #1a1a1a; padding: 0 8%;
+  }
+
+  .bottom-row {
+    grid-area: bottom;
+    display: flex; align-items: center; justify-content: flex-end;
+    padding-right: 2%;
+  }
+  .bottom-note { font-size: {{ fs.bottom_note | pt }}; color: #666; }
+</style>
+</head>
+<body>
+<div class="canvas">
+
+  <div class="left-panel">
+    <div class="wen">{{ wen_char }}</div>
+    <div class="subtitle">
+      {%- for ch in subtitle %}
+        <span class="ch{{ loop.index }}">{{ ch }}</span>
+      {%- endfor %}
+    </div>
+    {% if decline_gifts %}
+    <div class="decline">{{ decline_gifts }}</div>
+    {% endif %}
+  </div>
+
+  <div class="header">{{ header }}</div>
+
+  <div class="body" data-fs-min="{{ fs_body_min }}" data-fs-max="{{ fs_body_max }}">
+    <span class="title">{{ title }}</span>
+    {%- for para_class, para_text in body %}
+      <span class="para para-{{ para_class }}">{{ para_text | safe }}</span>
+    {%- endfor %}
+  </div>
+
+  <div class="family">
+    {%- for group in family_groups %}
+      <span class="group" style="--gen: {{ group.generation }};">
+        <div class="role">{{ group.role }}</div>
+        {%- for member in group.members %}
+          <span class="name">{{ member.name }}</span>
+          {%- if member.note %}<span class="note">（{{ member.note }}）</span>{% endif %}
+        {%- endfor %}
+      </span>
+    {%- endfor %}
+  </div>
+
+  <div class="signoff">
+    {%- for ch in sign_off_chars %}
+      <span>{{ ch }}</span>
+    {%- endfor %}
+  </div>
+
+  <div class="bottom-row">
+    {% if bottom_note %}
+    <div class="bottom-note">（族繁不及備載）</div>
+    {% endif %}
+  </div>
+
+</div>
+<script>
+  document.fonts.ready.then(() => {
+    window.__obituary_ready__ = true;
+  });
+</script>
+</body>
+</html>
