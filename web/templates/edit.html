@@ -271,33 +271,45 @@ window.onload = function(){
   set('f_death_h', dd.hour); set('f_death_min', dd.minute);
 
   // 原始照片
-  // 無法直接取得上傳路徑，用 session 暫存的 ocr 顯示提示
-  document.getElementById('origPhoto').src = '';
-  document.getElementById('origPhoto').alt = '（請對照您上傳的表格照片）';
+  const uploadFn = OCR_DATA?.upload_filename;
+  if(uploadFn) document.getElementById('origPhoto').src = '/uploads/' + uploadFn;
+  else document.getElementById('origPhoto').alt = '（請對照您上傳的表格照片）';
+
+  // 先加入家屬列，之後才能依警告標紅對應列
+  const members = OCR_DATA?.ocr?.family_members || [];
+  members.forEach(m => addMember(m.role, m.name, m.note));
 
   // 警告
   const warns = OCR_DATA?.warnings || [];
   if(warns.length){
     const wb = document.getElementById('warnBox');
-    const highlight = id => {
-      const el = document.getElementById(id);
-      if(el) el.style.borderColor = '#e8a020';
-    };
+    const hl = id => { const el = document.getElementById(id); if(el) el.style.borderColor = '#e8a020'; };
     const lines = warns.map(w => {
-      if(w.startsWith('phone_digit_count:'))  { highlight('f_phone');   return '⚠ ' + w.split(':').slice(1).join(':'); }
-      if(w.startsWith('address_too_short:'))  { highlight('f_address'); return '⚠ ' + w.split(':').slice(1).join(':'); }
-      if(w.startsWith('death_minute_missing:')){ highlight('f_death_min'); return '⚠ ' + w.split(':').slice(1).join(':'); }
-      if(w.startsWith('surname_mismatch_deceased:')) return '⚠ ' + w.slice('surname_mismatch_deceased:'.length);
-      if(w.startsWith('surname_mismatch:')) return '⚠ ' + w.split(':').slice(2).join(':');
+      if(w.startsWith('phone_digit_count:'))   { hl('f_phone');     return '⚠ ' + w.split(':').slice(1).join(':'); }
+      if(w.startsWith('address_too_short:'))   { hl('f_address');   return '⚠ ' + w.split(':').slice(1).join(':'); }
+      if(w.startsWith('death_minute_missing:')){ hl('f_death_min'); return '⚠ ' + w.split(':').slice(1).join(':'); }
+      if(w.startsWith('surname_mismatch_deceased:')){
+        hl('f_name');
+        return '⚠ ' + w.slice('surname_mismatch_deceased:'.length);
+      }
+      if(w.startsWith('surname_mismatch:')){
+        // 格式：surname_mismatch:role name:訊息 → 標紅對應家屬列
+        const roleAndName = w.split(':')[1] || '';
+        document.querySelectorAll('.member-row').forEach(row => {
+          const sel = row.querySelector('select');
+          const inp = row.querySelectorAll('input')[0];
+          if(sel && inp && (sel.value + ' ' + inp.value) === roleAndName){
+            row.style.outline = '2px solid #e8a020';
+            row.style.borderRadius = '6px';
+          }
+        });
+        return '⚠ ' + w.split(':').slice(2).join(':');
+      }
       return '⚠ ' + w;
     });
     wb.innerHTML = lines.join('<br>');
     wb.style.display = 'block';
   }
-
-  // 家屬
-  const members = OCR_DATA?.ocr?.family_members || [];
-  members.forEach(m => addMember(m.role, m.name, m.note));
 };
 
 function addMember(role='', name='', note=''){
