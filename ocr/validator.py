@@ -48,9 +48,13 @@ def validate_and_fix(raw: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(age, int) or age <= 0 or age > 130:
         warnings.append(f"年齡 '{age}' 異常，請確認")
 
-    # 宗教
-    if deceased.get("religion") not in VALID_RELIGIONS:
-        warnings.append(f"宗教值 '{deceased.get('religion')}' 不在清單中，設為 '一般信仰'")
+    # 宗教（先做常見異體正規化）
+    _RELIGION_ALIAS = {"佛道教": "佛道", "道教": "佛道", "一般": "一般信仰"}
+    religion = deceased.get("religion") or ""
+    if religion in _RELIGION_ALIAS:
+        deceased["religion"] = religion = _RELIGION_ALIAS[religion]
+    if religion not in VALID_RELIGIONS:
+        warnings.append(f"宗教值 '{religion}' 不在清單中，設為 '一般信仰'")
         deceased["religion"] = "一般信仰"
 
     # 出生/往生日期交叉驗證

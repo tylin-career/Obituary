@@ -100,9 +100,9 @@ GROUND_TRUTH = {
         },
     },
     "廖秀秀": {
-        "label": "廖秀秀 (女/57/一般信仰)",
+        "label": "廖秀香 (女/57/一般信仰)",
         "deceased": {
-            "name": "廖秀秀",
+            "name": "廖秀香",
             "gender": "女",
             "age": 57,
             "death_year": 115, "death_month": 3,
