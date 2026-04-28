@@ -254,7 +254,8 @@ const FAMILY_ROLES = [
   "孝孫","孝孫媳","孝孫女","孝孫女婿",
   "孝外孫","孝外孫媳","孝外孫女","孝外孫婿",
   "孝曾孫","孝曾孫女","孝曾外孫","孝曾外孫女","孝外曾孫","孝外曾孫女",
-  "胞兄","胞兄嫂","胞弟","胞弟媳","胞姊","胞姊夫","胞妹","胞妹婿","壽成夫"
+  "胞兄","胞兄嫂","胞弟","胞弟媳","胞姊","胞姊夫","胞妹","胞妹婿","壽成夫",
+  "義子","義媳","義女","義女婿","義孫","義孫媳","義孫女","義孫女婿"
 ];
 
 // 填入 OCR 資料
@@ -289,8 +290,9 @@ window.onload = function(){
       if(w.startsWith('address_too_short:'))   { hl('f_address');   return '⚠ ' + w.split(':').slice(1).join(':'); }
       if(w.startsWith('death_minute_missing:')){ hl('f_death_min'); return '⚠ ' + w.split(':').slice(1).join(':'); }
       if(w.startsWith('surname_mismatch_deceased:')){
-        hl('f_name');
-        return '⚠ ' + w.slice('surname_mismatch_deceased:'.length);
+        // 女性冠夫姓：不標紅姓名，改為自動推斷（見下方 autoDetectFemaleStyle）
+        if((OCR_DATA?.ocr?.deceased?.gender || '') !== '女') hl('f_name');
+        return null; // 由 autoDetectFemaleStyle 產生更友善的提示
       }
       if(w.startsWith('surname_mismatch:')){
         // 格式：surname_mismatch:role name:訊息 → 標紅對應家屬列
@@ -307,10 +309,64 @@ window.onload = function(){
       }
       return '⚠ ' + w;
     });
-    wb.innerHTML = lines.join('<br>');
+    const validLines = lines.filter(l => l !== null);
+    if(validLines.length){ wb.innerHTML = validLines.join('<br>'); wb.style.display = 'block'; }
+  }
+
+  // 女性冠夫姓自動推斷：surname_mismatch_deceased 觸發時自動填入風格與姓氏
+  autoDetectFemaleStyle(OCR_DATA, warns);
+};
+
+function autoDetectFemaleStyle(ocrData, warns){
+  const d = ocrData?.ocr?.deceased || {};
+  if(d.gender !== '女') return;
+
+  // 女性一律預設蓮花金框模板（若選單中存在）
+  const tplSel = document.getElementById('f_template');
+  if(tplSel){
+    const lotusOpt = [...tplSel.options].find(o => o.value === 'lotus_gold');
+    if(lotusOpt) tplSel.value = 'lotus_gold';
+  }
+
+  // 若有 surname_mismatch_deceased 警告 → 推斷顯姚式
+  const hasMismatch = warns.some(w => w.startsWith('surname_mismatch_deceased:'));
+  if(!hasMismatch) return;
+
+  // 從孝男/孝女/孝孫/孝孫女找多數姓氏 → 夫家姓
+  const DIRECT = new Set(['孝男','孝女','孝孫','孝孫女','孝曾孫','孝曾孫女']);
+  const members = ocrData?.ocr?.family_members || [];
+  const childSurnames = members
+    .filter(m => DIRECT.has(m.role) && m.name?.length >= 1)
+    .map(m => m.name[0]);
+  if(!childSurnames.length) return;
+  const husSurname = childSurnames.reduce((acc, s) => {
+    acc[s] = (acc[s]||0)+1; return acc;
+  }, {});
+  const topSurname = Object.entries(husSurname).sort((a,b)=>b[1]-a[1])[0]?.[0] || '';
+  const maidenSurname = (d.name || '')[0] || '';
+
+  if(!topSurname || !maidenSurname || topSurname === maidenSurname) return;
+
+  // 自動填入
+  const husEl = document.getElementById('f_hus');
+  const maidenEl = document.getElementById('f_maiden');
+  const styleEl = document.getElementById('f_style');
+  if(husEl && !husEl.value)    husEl.value = topSurname;
+  if(maidenEl && !maidenEl.value) maidenEl.value = maidenSurname;
+  if(styleEl && styleEl.value === 'intimate') styleEl.value = 'formal_female';
+
+  // 友善提示：若 warn-box 已有橘色警告就追加；否則改用藍色資訊樣式
+  const wb = document.getElementById('warnBox');
+  const infoHtml = `<span style="color:#8ecae6">ℹ 自動辨識為女性冠夫姓格式：夫家姓「${topSurname}」、本姓「${maidenSurname}」已填入，風格設為「顯姚式」。如有誤請手動調整。</span>`;
+  if(wb.style.display === 'block'){
+    wb.innerHTML += '<br>' + infoHtml;
+  } else {
+    wb.innerHTML = infoHtml;
+    wb.style.background = 'rgba(30,80,140,.15)';
+    wb.style.borderColor = 'rgba(80,160,200,.4)';
     wb.style.display = 'block';
   }
-};
+}
 
 function addMember(role='', name='', note=''){
   const list = document.getElementById('familyList');
