@@ -1,0 +1,10 @@
+{
+  "validation": ["陳伯言", "侯權峯", "吳葉麗玲", "陳良雄", "廖秀秀", "史少華"],
+  "test":       ["張群偉", "曾千惠", "朱孟真", "汪蔡蜜枝", "郭建成", "黃明智"],
+  "_notes": {
+    "validation": "固定開發驗證集，有 ground truth，指引 OCR prompt 調整。",
+    "test": "封存測試集，不建立 ground truth，只在重大改動前跑一次取得無偏估計。",
+    "image_convention": "input/{name}_input.jpg  /  output/{name}_output.jpg",
+    "郭建成": "input 為 .png"
+  }
+}

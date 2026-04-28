@@ -162,6 +162,8 @@ select option{background:#2d1a0e;color:#f0e6d3}
       </div>
       <div class="form-grid" style="margin-top:12px">
         <div class="field full"><label>居住地址</label><input id="f_address" type="text"></div>
+        <div class="field"><label>聯絡電話</label><input id="f_phone" type="tel" placeholder="09xxxxxxxx（10碼）" maxlength="15"></div>
+        <div class="field"><label>死亡地點</label><input id="f_death_place" type="text" placeholder="如：榮總、家中"></div>
       </div>
     </div>
 
@@ -261,7 +263,7 @@ window.onload = function(){
   const set = (id, val) => { if(val!=null && document.getElementById(id)) document.getElementById(id).value = val; };
   set('f_name', d.name); set('f_gender', d.gender); set('f_age', d.age);
   set('f_religion', d.religion); set('f_zodiac', d.zodiac); set('f_dharma', d.dharma_name);
-  set('f_address', d.address);
+  set('f_address', d.address); set('f_phone', d.contact_phone); set('f_death_place', d.death_place);
   const bd = d.birth_date || {};
   set('f_birth_y', bd.roc_year); set('f_birth_m', bd.month); set('f_birth_d', bd.day);
   const dd = d.death_date || {};
@@ -277,7 +279,19 @@ window.onload = function(){
   const warns = OCR_DATA?.warnings || [];
   if(warns.length){
     const wb = document.getElementById('warnBox');
-    wb.innerHTML = '⚠ ' + warns.join('<br>⚠ ');
+    const highlight = id => {
+      const el = document.getElementById(id);
+      if(el) el.style.borderColor = '#e8a020';
+    };
+    const lines = warns.map(w => {
+      if(w.startsWith('phone_digit_count:'))  { highlight('f_phone');   return '⚠ ' + w.split(':').slice(1).join(':'); }
+      if(w.startsWith('address_too_short:'))  { highlight('f_address'); return '⚠ ' + w.split(':').slice(1).join(':'); }
+      if(w.startsWith('death_minute_missing:')){ highlight('f_death_min'); return '⚠ ' + w.split(':').slice(1).join(':'); }
+      if(w.startsWith('surname_mismatch_deceased:')) return '⚠ ' + w.slice('surname_mismatch_deceased:'.length);
+      if(w.startsWith('surname_mismatch:')) return '⚠ ' + w.split(':').slice(2).join(':');
+      return '⚠ ' + w;
+    });
+    wb.innerHTML = lines.join('<br>');
     wb.style.display = 'block';
   }
 
@@ -316,7 +330,7 @@ function buildPayload(){
     deceased:{
       name: g('f_name'), gender: g('f_gender'), age: gi('f_age'),
       religion: g('f_religion'), zodiac: g('f_zodiac'), dharma_name: g('f_dharma'),
-      address: g('f_address'),
+      address: g('f_address'), contact_phone: g('f_phone'), death_place: g('f_death_place'),
       birth_date:{ roc_year:gi('f_birth_y'), month:gi('f_birth_m'), day:gi('f_birth_d') },
       death_date:{ roc_year:gi('f_death_y'), month:gi('f_death_m'), day:gi('f_death_d'),
                    hour:gi('f_death_h'), minute:gi('f_death_min') },

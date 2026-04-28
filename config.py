@@ -5,39 +5,82 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# ── 路徑 ──────────────────────────────────────────────
 BASE_DIR = Path(__file__).parent
 ASSETS_DIR = BASE_DIR / "assets"
+FONTS_DIR = ASSETS_DIR / "fonts"
+BACKGROUNDS_DIR = ASSETS_DIR / "backgrounds"
+RENDERER_TEMPLATES_DIR = BASE_DIR / "renderer" / "templates"
 GENERATED_DIR = BASE_DIR / "generated"
-GENERATED_DIR.mkdir(exist_ok=True)
+UPLOADS_DIR = GENERATED_DIR / "uploads"
 
-# OpenAI
+GENERATED_DIR.mkdir(exist_ok=True)
+UPLOADS_DIR.mkdir(exist_ok=True)
+
+# ── OpenAI（文案生成 + OCR fallback）────────────────────
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_MODEL = "gpt-4o-mini"
 
-# 字型
-FONT_PATH = os.getenv("FONT_PATH", "C:/Windows/Fonts/kaiu.ttf")
+# ── Google Gemini（主要 OCR 引擎）────────────────────────
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_OCR_MODEL = "gemini-2.5-flash"
 
-# 圖片輸出規格：A4 橫向 300DPI
+# ── 字型 ──────────────────────────────────────────────
+_BUNDLED_FONT = FONTS_DIR / "KAIU.TTF"
+FONT_PATH = str(_BUNDLED_FONT) if _BUNDLED_FONT.exists() \
+    else os.getenv("FONT_PATH", "C:/Windows/Fonts/kaiu.ttf")
+
+# ── 圖片輸出規格：A4 橫向 300DPI ─────────────────────
 OUTPUT_WIDTH = 3508
 OUTPUT_HEIGHT = 2480
 OUTPUT_DPI = 300
 
-# Flask
+# 預覽用尺寸
+PREVIEW_WIDTH = 1754
+PREVIEW_HEIGHT = 1240
+
+# ── Flask ─────────────────────────────────────────────
 SECRET_KEY = os.getenv("FLASK_SECRET_KEY", "dev-secret-key")
 DEBUG = os.getenv("FLASK_DEBUG", "true").lower() == "true"
+PORT = int(os.getenv("FLASK_PORT", "5001"))
 
-# 背景模板
+# ── 渲染管線選擇 ──────────────────────────────────────
+RENDER_BACKEND = os.getenv("RENDER_BACKEND", "html").lower()
+
+# ── 字級規格（pt，依 CLAUDE.md 4.3；由 _pt_to_px 轉 px @300DPI）──
+FS_HEADER      = 28
+FS_WEN         = 62
+FS_SUBTITLE_AI = 64
+FS_SUBTITLE    = 28
+FS_TITLE       = 28
+FS_BODY        = 26
+FS_HALL        = 30
+FS_FAMILY_ROLE = 20
+FS_FAMILY_NAME = 24
+FS_FAMILY_NOTE = 14
+FS_SIGNOFF     = 28
+FS_DECLINE     = 18
+FS_BOTTOM_NOTE = 14
+FS_BODY_MIN    = 20
+FS_BODY_MAX    = 27
+FS_FAMILY_NAME_MIN = 16
+FS_FAMILY_NAME_MAX = 24
+
+# ── 背景模板 ──────────────────────────────────────────
 TEMPLATES = {
     "mountain_green": {
         "name": "山水（綠色調）",
-        "path": ASSETS_DIR / "backgrounds" / "mountain_green.jpg",
+        "path": BACKGROUNDS_DIR / "mountain_green.jpg",
+        "tone": "general",
     },
     "mountain_warm": {
         "name": "山水（暖色調）",
-        "path": ASSETS_DIR / "backgrounds" / "mountain_warm.jpg",
+        "path": BACKGROUNDS_DIR / "mountain_warm.jpg",
+        "tone": "general",
     },
     "lotus_gold": {
         "name": "蓮花（金色邊框）",
-        "path": ASSETS_DIR / "backgrounds" / "lotus_gold.jpg",
+        "path": BACKGROUNDS_DIR / "lotus_gold.jpg",
+        "tone": "buddhist_or_female",
     },
 }
