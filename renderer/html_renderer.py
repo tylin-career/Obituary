@@ -62,6 +62,9 @@ _env.filters["pt"] = _pt_to_px
 # ── 廳名高亮 regex ─────────────────────────────────────────────
 _HALL_RE = re.compile(r"【(.+?)】")
 
+# ── 年次生肖備註過濾（如「53龍」「72鼠」），不顯示在訃聞上 ─────────
+_AGE_NOTE_RE = re.compile(r"^\d+")
+
 
 def _highlight_hall(text: str) -> str:
     """把 【廳名】 包成 <span class="hall">廳名</span>（不含方括號）"""
@@ -93,6 +96,9 @@ def _group_family(family_members: List[Any]) -> List[Dict[str, Any]]:
             role = getattr(m, "role", "")
             name = getattr(m, "name", "")
             note = getattr(m, "note", None)
+
+        if note and _AGE_NOTE_RE.match(note):
+            note = None
 
         if groups and groups[-1]["role"] == role:
             groups[-1]["members"].append({"name": name, "note": note})
@@ -369,9 +375,9 @@ _FAMILY_AUTOFIT_JS = f"""
     let gm    = 18;
     names.forEach(n => n.style.fontSize = famFs + 'px');
 
-    /* 階段 1：頂部溢出時，先縮 --family-step（180→60，每次 -20px） */
-    /*   只縮 step 不能解 scroll/bottom，所以先處理 topOverflow */
-    while (famCheck(fam).topOverflow && step > 60) {{
+    /* 階段 1：底部溢出時，先縮 --family-step（180→60，每次 -20px） */
+    /*   vertical-align:top 佈局下，step 過大會使低輩分 group 向下超出容器 */
+    while (famCheck(fam).bottomOverflow && step > 60) {{
         step -= 20;
         fam.style.setProperty('--family-step', step + 'px');
     }}

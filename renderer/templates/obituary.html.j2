@@ -145,16 +145,17 @@
     text-orientation: upright; direction: ltr;
     overflow: hidden; padding: 1% 2% 0 1%;
     background: rgba(255, 250, 240, 0.55);   /* 半透明白底：壓住山水，提升字可讀性 */
-    /* 階梯式高度：每 group 依 generation 計算 padding-top；min-gen 由資料層決定 */
+    /* 階梯式高度：每 group 依 generation 計算 padding-top；min/max-gen 由資料層決定 */
     --family-step: 160px;     /* 每個世代差距的 padding-top 步進，autofit 可調整 */
     --min-gen: {{ family_min_gen }};
+    --max-gen: {{ family_max_gen }};
   }
   .family .group {
     display: inline-block;
     margin-left: 18px;
-    vertical-align: bottom;        /* 底部對齊：所有 group 底部相平，padding-top 把高輩分頂高 */
-    /* (gen - min_gen) * step：gen 越大 padding-top 越多 → box 越高 → 視覺上向上頂出 */
-    padding-top: calc((var(--gen, 0) - var(--min-gen)) * var(--family-step));
+    vertical-align: top;           /* 頂部對齊：所有 group 頂部相齊，padding-top 把低輩分壓低 */
+    /* (max_gen - gen) * step：gen 越大（輩分越高）padding-top 越少 → 內容越靠近頂部 */
+    padding-top: calc((var(--max-gen) - var(--gen, 0)) * var(--family-step));
   }
   .family .role  { font-size: {{ fs.family_role | pt }}; color: #444; margin-bottom: 6px; }
   .family .name  { font-size: {{ fs.family_name | pt }}; font-weight: 700; color: #1a1a1a; margin-left: 4px; }

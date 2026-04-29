@@ -137,12 +137,13 @@
     background: transparent;
     --family-step: 160px;
     --min-gen: {{ family_min_gen }};
+    --max-gen: {{ family_max_gen }};
   }
   .family .group {
     display: inline-block;
     margin-left: 18px;
-    vertical-align: bottom;
-    padding-top: calc((var(--gen, 0) - var(--min-gen)) * var(--family-step));
+    vertical-align: top;
+    padding-top: calc((var(--max-gen) - var(--gen, 0)) * var(--family-step));
   }
   .family .role  { font-size: {{ fs.family_role | pt }}; color: #444; margin-bottom: 6px; }
   .family .name  { font-size: {{ fs.family_name | pt }}; font-weight: 700; color: #1a1a1a; margin-left: 4px; }

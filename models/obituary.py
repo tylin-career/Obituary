@@ -22,6 +22,8 @@ class TitleStyle(str, Enum):
     FORMAL_MALE = "formal_male"     # 顯考X公 諱名X 府君
     FORMAL_FEMALE = "formal_female" # 顯姚X媽 聞名X X老夫人
     BUDDHIST = "buddhist"           # 佛力超薦...居士
+    SPOUSE_FEMALE = "spouse_female" # 妻子發稿：我摯愛的夫君...先生
+    SPOUSE_MALE = "spouse_male"     # 丈夫發稿：我摯愛的賢妻...女士
 
 
 class DateInfo(BaseModel):
@@ -92,3 +94,4 @@ class ObituaryRequest(BaseModel):
     # 女性冠夫姓時使用
     husband_surname: Optional[str] = None   # 如「吳」
     maiden_surname: Optional[str] = None    # 如「葉」
+    chief_mourner_role: Optional[str] = None  # 顯式指定主事人稱謂（如「孝男」）
