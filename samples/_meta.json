@@ -1,0 +1,26 @@
+{
+  "version": "1.0",
+  "created": "2026-04-26",
+  "samples": [
+    {
+      "id": "001_chen_boyan",
+      "name": "陳伯言",
+      "source": "input/1_input.jpg"
+    },
+    {
+      "id": "002_hou_quanfeng",
+      "name": "侯權峯",
+      "source": "input/2_input.jpg"
+    },
+    {
+      "id": "003_wu_yelin",
+      "name": "吳葉麗玲",
+      "source": "input/3_input.jpg"
+    },
+    {
+      "id": "004_chen_liangxiong",
+      "name": "陳良雄",
+      "source": "input/4_input.jpg"
+    }
+  ]
+}

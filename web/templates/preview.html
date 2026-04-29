@@ -3,223 +3,230 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>訃聞自動排版 — 預覽下載</title>
+<title>訃聞自動排版 — 預覽 & 下載</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Noto Serif TC',serif;background:#1a0f0a;color:#f0e6d3;min-height:100vh;display:flex;flex-direction:column}
+body{
+  font-family:'Noto Serif TC',serif;
+  background:linear-gradient(135deg,#1a0f0a 0%,#2d1a0e 50%,#1a0f0a 100%);
+  min-height:100vh;color:#f0e6d3;
+}
 header{
   background:rgba(0,0,0,.4);border-bottom:1px solid rgba(180,140,80,.3);
   padding:16px 32px;display:flex;align-items:center;gap:16px;
 }
 header h1{font-size:1.1rem;color:#d4a853;letter-spacing:.15em}
+header a{color:#b8956a;text-decoration:none}
 .steps{display:flex;gap:4px;font-size:.78rem;color:#6a4a2a;margin-left:auto}
 .step.active{color:#d4a853}
 .step-sep{color:#3a2510}
 
-.main{flex:1;display:flex;flex-direction:column;align-items:center;padding:36px 24px}
-.preview-frame{
-  width:100%;max-width:1000px;
-  border:1px solid rgba(180,140,80,.3);border-radius:12px;
-  overflow:hidden;background:#111;
-  box-shadow:0 20px 60px rgba(0,0,0,.6);
+.container{max-width:1400px;margin:0 auto;padding:32px 24px}
+.preview-box{
+  background:rgba(255,248,235,.05);
+  border:1px solid rgba(180,140,80,.3);
+  border-radius:12px;
+  padding:24px;
+  text-align:center;
+  margin-bottom:24px;
+  min-height:480px;display:flex;align-items:center;justify-content:center;
+  position:relative;
 }
-.preview-frame img{width:100%;display:block}
-.placeholder{
-  width:100%;aspect-ratio:3508/2480;
-  display:flex;align-items:center;justify-content:center;
-  color:#4a3a2a;font-size:1rem;
+.preview-box img{
+  max-width:100%;height:auto;
+  border:1px solid rgba(180,140,80,.4);
+  border-radius:6px;
+  box-shadow:0 12px 40px rgba(0,0,0,.4);
 }
 
-.action-bar{
-  margin-top:28px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:center
+/* loading */
+.loading{display:flex;flex-direction:column;align-items:center;gap:16px}
+.spinner-lg{
+  width:48px;height:48px;
+  border:3px solid rgba(212,168,83,.25);
+  border-top-color:#d4a853;
+  border-radius:50%;
+  animation:spin .9s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-text{color:#b8956a;letter-spacing:.1em;font-size:.95rem}
+
+/* 錯誤 */
+.error{
+  color:#f08080;
+  background:rgba(180,40,40,.12);
+  border:1px solid rgba(180,40,40,.4);
+  padding:18px 24px;border-radius:8px;
+  font-size:.95rem;letter-spacing:.05em;
+  max-width:520px;margin:0 auto;
+}
+.error h3{color:#ffb0b0;margin-bottom:8px;font-size:1rem}
+
+/* 操作列 */
+.actions{
+  display:flex;gap:12px;justify-content:center;flex-wrap:wrap;
+  padding:8px 0 32px;
 }
 .btn{
-  padding:13px 32px;border-radius:8px;font-family:inherit;font-size:.95rem;
-  cursor:pointer;transition:all .3s;display:inline-flex;align-items:center;gap:.5rem;
+  padding:14px 36px;border:none;border-radius:8px;
+  font-family:inherit;font-size:.95rem;letter-spacing:.1em;
+  cursor:pointer;transition:all .25s;
+  display:inline-flex;align-items:center;gap:8px;
 }
 .btn-primary{
-  background:linear-gradient(135deg,#8b5e1a,#c4922a);color:#fff;border:none;
+  background:linear-gradient(135deg,#8b5e1a,#c4922a);
+  color:#fff;
 }
-.btn-primary:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 24px rgba(180,120,30,.4)}
-.btn-outline{
-  background:transparent;border:1px solid rgba(180,140,80,.4);color:#b8956a;
+.btn-primary:hover:not(:disabled){
+  transform:translateY(-2px);
+  box-shadow:0 8px 24px rgba(180,120,30,.4);
 }
-.btn-outline:hover{border-color:#d4a853;color:#d4a853}
-.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-secondary{
+  background:transparent;color:#b8956a;
+  border:1px solid rgba(180,140,80,.4);
+}
+.btn-secondary:hover{border-color:#d4a853;color:#d4a853}
+.btn-ghost{
+  background:rgba(180,140,80,.08);color:#d4a853;
+  border:1px solid rgba(180,140,80,.3);
+}
+.btn-ghost:hover{background:rgba(180,140,80,.18)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
 
-.spinner{width:18px;height:18px;border:2px solid rgba(255,255,255,.3);
-  border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-
-.notice{
-  margin-top:16px;font-size:.82rem;color:#6a4a2a;letter-spacing:.05em;
+.spinner{
+  width:16px;height:16px;
+  border:2px solid rgba(255,255,255,.35);
+  border-top-color:#fff;border-radius:50%;
+  animation:spin .8s linear infinite;display:none;
 }
+.btn.loading .spinner{display:inline-block}
 </style>
 </head>
 <body>
 <header>
-  <a href="/" style="color:#b8956a;text-decoration:none">← 重新開始</a>
+  <a href="/">← 重新上傳</a>
   <h1>訃聞自動排版系統</h1>
   <div class="steps">
     <span class="step">上傳</span><span class="step-sep"> › </span>
-    <span class="step">校正 & 填寫</span><span class="step-sep"> › </span>
-    <span class="step active">下載</span>
+    <span class="step">校正 &amp; 填寫</span><span class="step-sep"> › </span>
+    <span class="step active">預覽 &amp; 下載</span>
   </div>
 </header>
 
-<div class="main">
-  <div class="preview-frame">
-    <img id="previewImg" src="" alt="訃聞預覽" style="display:none;width:100%;display:none">
-    <div class="placeholder" id="loadingPlaceholder">
-      <div style="text-align:center">
-        <div class="spinner" id="mainSpinner" style="width:40px;height:40px;margin:0 auto 16px;border-width:3px"></div>
-        <div id="loadingText" style="color:#b8956a">正在產生預覽…</div>
-      </div>
+<div class="container">
+  <div class="preview-box" id="previewBox">
+    <div class="loading" id="loadingBox">
+      <div class="spinner-lg"></div>
+      <div class="loading-text">正在排版訃聞，請稍候…</div>
     </div>
-    <div id="errorBox" style="display:none;padding:32px;text-align:center;color:#f08080">
-      <div style="font-size:2rem;margin-bottom:12px">⚠️</div>
-      <div id="errorMsg" style="margin-bottom:16px"></div>
-      <button class="btn btn-outline" onclick="regen()" style="display:inline-flex">重試</button>
-    </div>
+    <div id="errorBox" style="display:none"></div>
+    <img id="previewImg" alt="訃聞預覽" style="display:none">
   </div>
 
-  <div class="action-bar">
-    <button class="btn btn-outline" onclick="goBack()">← 返回修改</button>
-    <button class="btn btn-outline" id="regenBtn" onclick="regen()">🔄 重新產生</button>
-    <button class="btn btn-primary" id="dlJpgBtn" onclick="download('jpg')" disabled>
-      ⬇ 下載 JPG
+  <div class="actions">
+    <button class="btn btn-secondary" onclick="goBack()">← 返回修改</button>
+    <button class="btn btn-ghost" id="reloadBtn" onclick="loadPreview()">⟳ 重新生成</button>
+    <button class="btn btn-primary" id="dlJpgBtn" onclick="download('jpg')">
+      <span class="spinner"></span>下載 JPG
     </button>
-    <button class="btn btn-primary" id="dlPdfBtn" onclick="download('pdf')" disabled>
-      ⬇ 下載 PDF
+    <button class="btn btn-primary" id="dlPdfBtn" onclick="download('pdf')">
+      <span class="spinner"></span>下載 PDF
     </button>
   </div>
-  <p class="notice">下載的 JPG 為 3508×2480px（A4橫向 300DPI），可直接印刷使用</p>
 </div>
 
 <script>
 const SID = "{{ session_id }}";
+const PAYLOAD_KEY = "obituary_payload";
 
-window.onload = function(){
-  // 每次進入頁面都重新呼叫 API，確保圖片最新且不依賴 blob URL 存活
-  regen();
-};
-
-function goBack(){
-  window.location.href = '/edit/' + SID;
+function getPayload(){
+  const raw = sessionStorage.getItem(PAYLOAD_KEY);
+  if(!raw) return null;
+  try{ return JSON.parse(raw); }catch{ return null; }
 }
 
-function showPreview(blobUrl){
-  const img = document.getElementById('previewImg');
-  img.onload = function(){
-    // 圖片載入後才切換顯示
-    document.getElementById('loadingPlaceholder').style.display = 'none';
-    document.getElementById('errorBox').style.display = 'none';
-    img.style.display = 'block';
-    document.getElementById('dlJpgBtn').disabled = false;
-    document.getElementById('dlPdfBtn').disabled = false;
-  };
-  img.onerror = function(){
-    showError('圖片 URL 無效，請重試。');
-  };
-  img.src = blobUrl;
+function showError(title, detail){
+  document.getElementById('loadingBox').style.display='none';
+  document.getElementById('previewImg').style.display='none';
+  const eb = document.getElementById('errorBox');
+  eb.style.display='block';
+  eb.className='error';
+  eb.innerHTML = `<h3>${title}</h3><div>${detail||''}</div>`;
 }
 
-function showError(msg){
-  document.getElementById('loadingPlaceholder').style.display = 'none';
-  document.getElementById('previewImg').style.display = 'none';
-  const box = document.getElementById('errorBox');
-  document.getElementById('errorMsg').textContent = msg;
-  box.style.display = 'block';
-}
-
-async function regen(){
-  const payload = sessionStorage.getItem('obituary_payload');
+async function loadPreview(){
+  const payload = getPayload();
   if(!payload){
-    showError('找不到訃聞資料。請點擊「返回修改」重新填寫並預覽。');
+    showError('找不到訃聞資料', '請先回到上一步重新填寫，或重新上傳表格。');
     return;
   }
 
-  // 重置 UI
-  document.getElementById('loadingPlaceholder').style.display = 'flex';
-  document.getElementById('loadingText').textContent = '正在產生預覽…';
-  document.getElementById('mainSpinner').style.display = 'block';
-  document.getElementById('previewImg').style.display = 'none';
-  document.getElementById('errorBox').style.display = 'none';
-  document.getElementById('dlJpgBtn').disabled = true;
-  document.getElementById('dlPdfBtn').disabled = true;
+  document.getElementById('errorBox').style.display='none';
+  document.getElementById('previewImg').style.display='none';
+  document.getElementById('loadingBox').style.display='flex';
 
   try{
-    const r = await fetch('/api/preview',{
+    const r = await fetch('/api/preview', {
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body: payload,
+      body: JSON.stringify(payload),
     });
-
     if(!r.ok){
-      let errMsg = `伺服器回應 HTTP ${r.status}`;
-      try{
-        const errJson = await r.json();
-        errMsg = errJson.error || errMsg;
-      } catch(_){}
-      showError('預覽失敗：' + errMsg);
+      let msg = '';
+      try{ msg = (await r.json()).error; }catch{}
+      showError('預覽生成失敗', msg || `HTTP ${r.status}`);
       return;
     }
-
-    const contentType = r.headers.get('Content-Type') || '';
-    if(!contentType.includes('image')){
-      showError('伺服器回傳非圖片內容，請重試。');
-      return;
-    }
-
     const blob = await r.blob();
-    if(blob.size < 5000){
-      showError('收到的圖片資料異常（過小），請重試。');
-      return;
-    }
-
     const url = URL.createObjectURL(blob);
-    showPreview(url);
-
+    const img = document.getElementById('previewImg');
+    img.onload = () => {
+      document.getElementById('loadingBox').style.display='none';
+      img.style.display='block';
+    };
+    img.src = url;
   }catch(e){
-    showError('網路錯誤：' + e.message + '（請確認伺服器是否正在運行）');
+    showError('網路錯誤', e.message);
   }
 }
 
 async function download(fmt){
-  const payload = sessionStorage.getItem('obituary_payload');
-  if(!payload){ alert('找不到資料，請返回重新填寫'); return; }
+  const payload = getPayload();
+  if(!payload){ alert('找不到資料，請重新填寫'); return; }
   const btn = document.getElementById(fmt==='jpg'?'dlJpgBtn':'dlPdfBtn');
-  const origHTML = btn.innerHTML;
-  btn.disabled = true;
-  btn.innerHTML = '<div class="spinner"></div> 產生中…';
+  btn.classList.add('loading'); btn.disabled = true;
 
   try{
-    const r = await fetch('/api/generate?format='+fmt,{
-      method:'POST', headers:{'Content-Type':'application/json'}, body:payload
+    const r = await fetch('/api/generate?format='+fmt, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(payload),
     });
     if(!r.ok){
-      let msg = `HTTP ${r.status}`;
-      try{ msg = (await r.json()).error || msg; }catch(_){}
-      alert('下載失敗：' + msg);
+      let msg=''; try{msg=(await r.json()).error;}catch{}
+      alert('下載失敗：'+(msg||`HTTP ${r.status}`));
       return;
     }
     const blob = await r.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = fmt==='pdf' ? '訃聞.pdf' : '訃聞.jpg';
-    document.body.appendChild(a);
+    a.download = '訃聞.' + (fmt==='pdf'?'pdf':'jpg');
+    document.body.appendChild(a);   // CLAUDE.md §14.4: 必須在 DOM 中才能觸發
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }catch(e){
-    alert('網路錯誤：' + e.message);
+    alert('網路錯誤：'+e.message);
   }finally{
-    btn.innerHTML = origHTML;
-    btn.disabled = false;
+    btn.classList.remove('loading'); btn.disabled = false;
   }
 }
+
+function goBack(){ history.back(); }
+
+window.addEventListener('DOMContentLoaded', loadPreview);
 </script>
 </body>
 </html>

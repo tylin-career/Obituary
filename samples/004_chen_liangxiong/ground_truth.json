@@ -1,0 +1,86 @@
+{
+  "sample_id": "004_chen_liangxiong",
+  "deceased": {
+    "name": "陳良雄",
+    "gender": "male",
+    "age": 89,
+    "birth_date": {
+      "roc_year": 26,
+      "month": 8,
+      "day": 22
+    },
+    "death_date": {
+      "roc_year": 115,
+      "month": 2,
+      "day": 14
+    },
+    "religion": "general"
+  },
+  "ceremony": {
+    "date": {
+      "roc_year": 115,
+      "month": 2,
+      "day": 28
+    },
+    "weekday": "六",
+    "venue_name": "懷仁館",
+    "venue_hall": "至德廳",
+    "venue_address": "台北市大安區辛亥路三段三三○號",
+    "family_time": "七時三十分",
+    "public_time": "八時三十分"
+  },
+  "family_members": [
+    {
+      "role": "護喪妻",
+      "name": "陳李秀蘭"
+    },
+    {
+      "role": "孝男",
+      "name": "陳俊宏"
+    },
+    {
+      "role": "孝男",
+      "name": "陳志明"
+    },
+    {
+      "role": "孝媳",
+      "name": "王淑芬"
+    },
+    {
+      "role": "孝媳",
+      "name": "張美華"
+    },
+    {
+      "role": "孝女",
+      "name": "陳麗雲"
+    },
+    {
+      "role": "孝女婿",
+      "name": "李建國"
+    },
+    {
+      "role": "孝孫",
+      "name": "陳偉豪"
+    },
+    {
+      "role": "孝孫",
+      "name": "陳峻宇"
+    },
+    {
+      "role": "孝孫女",
+      "name": "陳雅婷"
+    },
+    {
+      "role": "孝曾孫",
+      "name": "陳宸睿"
+    }
+  ],
+  "title_style": "formal_male",
+  "template_id": "mountain_warm",
+  "decline_gifts": true,
+  "metadata": {
+    "form_version": "B",
+    "has_qr": true,
+    "notes": "男性 89 歲，顯考式，山水暖背景，有 QR"
+  }
+}

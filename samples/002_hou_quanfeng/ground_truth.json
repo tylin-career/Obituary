@@ -1,0 +1,67 @@
+{
+  "sample_id": "002_hou_quanfeng",
+  "deceased": {
+    "name": "侯權峯",
+    "gender": "male",
+    "age": 59,
+    "birth_date": {
+      "roc_year": 56,
+      "month": 7,
+      "day": 15
+    },
+    "death_date": {
+      "roc_year": 115,
+      "month": 3,
+      "day": 20
+    },
+    "religion": "buddhist",
+    "dharma_name": "妙善"
+  },
+  "ceremony": {
+    "date": {
+      "roc_year": 115,
+      "month": 4,
+      "day": 5
+    },
+    "weekday": "日",
+    "venue_name": "臻善齋",
+    "venue_hall": "福慧廳",
+    "venue_address": "台北市中山區民族東路三八五號",
+    "family_time": "八時",
+    "public_time": "九時"
+  },
+  "family_members": [
+    {
+      "role": "護喪妻",
+      "name": "侯林美玲"
+    },
+    {
+      "role": "孝男",
+      "name": "侯家豪"
+    },
+    {
+      "role": "孝媳",
+      "name": "黃雅婷"
+    },
+    {
+      "role": "孝女",
+      "name": "侯雅琳"
+    },
+    {
+      "role": "孝女婿",
+      "name": "蔡建宏"
+    },
+    {
+      "role": "孝孫",
+      "name": "侯承恩"
+    }
+  ],
+  "title_style": "buddhist",
+  "template_id": "mountain_warm",
+  "decline_gifts": true,
+  "metadata": {
+    "form_version": "A",
+    "has_qr": true,
+    "notes": "佛教，男性 59 歲（得年），有法名，山水暖背景，有 QR"
+  }
+}

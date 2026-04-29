@@ -1,0 +1,32 @@
+You are an expert graphic designer and typesetter specializing in traditional Chinese funeral obituaries.
+Generate an image of a traditional Chinese obituary based on the following precise layout and style guidelines:
+
+# Visual Style and Background
+The background should be a serene, elegant, and respectful traditional Chinese ink wash painting (e.g., misty mountains, rivers, or subtle golden lotus motifs). The paper texture should look like high-quality cream or pale yellow parchment. Do not include any modern elements.
+
+# Layout and Typography
+The layout MUST strictly follow traditional Chinese vertical writing rules (writing-mode: vertical-rl).
+All text must flow from TOP to BOTTOM, and columns must progress from RIGHT to LEFT.
+The font should look like traditional "BiauKai" (標楷體) or elegant calligraphy.
+The layout is divided into three main sections:
+
+1. Left Panel (about 25% of the width):
+- At the top left, a large, prominent Chinese character "聞" (meaning "to hear/inform") enclosed in a subtle decorative square or circular border.
+- To the right of the "聞" character, the phrase "謹哀此計" in smaller red and black text.
+- At the bottom left, a small gray text saying "（族繁不及備載）" (meaning "family is too numerous to list").
+
+2. Main Body (Right side, about 75% of the width, occupying the top 60% of the height):
+- At the very top, centered horizontally, a small red text indicating the recipients: "煙親戚友鄉學寅世".
+- The main obituary text begins from the far right edge.
+- Text must be perfectly vertical, top-to-bottom, right-to-left.
+- There should be a generous line-height (spacing between columns) to give a breathable, elegant feel.
+
+3. Family Members Section (Bottom 35% of the height, spanning across the width):
+- List of family members aligned by generation.
+- Format: The title/role (e.g., "孝男") on top, and the name below it.
+- At the very bottom center, the three characters "同  泣  啟" spaced evenly horizontally.
+
+# Content to Render
+Render the following specific text into the Main Body and Family sections exactly as provided, following the vertical alignment rules.
+
+[OBITUARY_TEXT_PLACEHOLDER]

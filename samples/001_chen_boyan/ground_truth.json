@@ -1,0 +1,100 @@
+{
+  "sample_id": "001_chen_boyan",
+  "deceased": {
+    "name": "陳伯言",
+    "gender": "male",
+    "age": 101,
+    "birth_date": {
+      "roc_year": 14,
+      "month": 3,
+      "day": 5
+    },
+    "death_date": {
+      "roc_year": 115,
+      "month": 4,
+      "day": 8,
+      "hour": 9,
+      "minute": 6
+    },
+    "religion": "general"
+  },
+  "ceremony": {
+    "date": {
+      "roc_year": 115,
+      "month": 4,
+      "day": 20
+    },
+    "weekday": "日",
+    "venue_name": "懷愛館",
+    "venue_hall": "至仁二廳",
+    "venue_address": "台北市大安區辛亥路三段三三○號",
+    "family_time": "七時十分",
+    "public_time": "八時"
+  },
+  "family_members": [
+    {
+      "role": "護喪妻",
+      "name": "陳張秀娥"
+    },
+    {
+      "role": "孝男",
+      "name": "陳隆昌"
+    },
+    {
+      "role": "孝男",
+      "name": "陳忠澤"
+    },
+    {
+      "role": "孝男",
+      "name": "陳文雄"
+    },
+    {
+      "role": "孝媳",
+      "name": "楊淑惠"
+    },
+    {
+      "role": "孝媳",
+      "name": "廖玉霞"
+    },
+    {
+      "role": "孝媳",
+      "name": "林素芬"
+    },
+    {
+      "role": "孝女",
+      "name": "陳秀珍"
+    },
+    {
+      "role": "孝女婿",
+      "name": "謝文明"
+    },
+    {
+      "role": "孝孫",
+      "name": "陳瑋城"
+    },
+    {
+      "role": "孝孫",
+      "name": "陳博文"
+    },
+    {
+      "role": "孝孫媳",
+      "name": "李芳儀"
+    },
+    {
+      "role": "孝孫女",
+      "name": "陳怡君"
+    },
+    {
+      "role": "孝曾孫",
+      "name": "陳冠宇"
+    }
+  ],
+  "title_style": "intimate",
+  "template_id": "mountain_green",
+  "decline_gifts": false,
+  "metadata": {
+    "form_version": "A",
+    "has_qr": false,
+    "notes": "標準樣本，男性 101 歲，無宗教，親暱式稱謂，山水綠背景"
+  }
+}

@@ -1,9 +1,26 @@
+# 訃聞自動排版系統 — 直接依賴
+# 完整凍結版本由 pip freeze 產生；此處只列直接相依，避免版本鎖死過嚴。
+
+# Web 框架
 flask>=3.0
-pillow>=10.0
-pydantic>=2.0
-jinja2>=3.1
-openai>=1.0
-img2pdf>=0.5
 python-dotenv>=1.0
-qrcode>=7.4
+
+# 資料模型 / 驗證
+pydantic>=2.0
+
+# OCR：OpenAI Vision API (fallback)
+openai>=1.0
+
+# OCR：Google Gemini Vision API (primary)
+google-genai>=1.0
+
+# 渲染管線：Jinja2 模板 + Playwright 截圖
+jinja2>=3.1
 playwright>=1.40
+
+# 圖像處理 / PDF 輸出
+pillow>=10.0
+img2pdf>=0.5
+
+# QR Code（懇辭區塊用）
+qrcode>=7.4
