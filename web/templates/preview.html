@@ -112,6 +112,7 @@ header a{color:#b8956a;text-decoration:none}
     <span class="step">校正 &amp; 填寫</span><span class="step-sep"> › </span>
     <span class="step active">預覽 &amp; 下載</span>
   </div>
+  <span id="pathBadge" style="font-size:.72rem;padding:3px 10px;border-radius:20px;background:rgba(180,140,80,.18);color:#b8956a;border:1px solid rgba(180,140,80,.3);margin-left:8px"></span>
 </header>
 
 <div class="container">
@@ -139,11 +140,16 @@ header a{color:#b8956a;text-decoration:none}
 <script>
 const SID = "{{ session_id }}";
 const PAYLOAD_KEY = "obituary_payload";
+const PATH_KEY    = "obituary_path";
 
 function getPayload(){
   const raw = sessionStorage.getItem(PAYLOAD_KEY);
   if(!raw) return null;
   try{ return JSON.parse(raw); }catch{ return null; }
+}
+
+function getRenderPath(){
+  return (sessionStorage.getItem(PATH_KEY) || 'A').toUpperCase();
 }
 
 function showError(title, detail){
@@ -166,8 +172,16 @@ async function loadPreview(){
   document.getElementById('previewImg').style.display='none';
   document.getElementById('loadingBox').style.display='flex';
 
+  const renderPath = getRenderPath();
+  // 若非 Path A，顯示提示
+  const loadingText = document.querySelector('.loading-text');
+  if(loadingText){
+    const pathLabel = {A:'標準版 (Path A)', B:'高品質版 (Path B)', C:'全AI生成 (Path C)'};
+    loadingText.textContent = '正在排版訃聞（' + (pathLabel[renderPath]||renderPath) + '），請稍候…';
+  }
+
   try{
-    const r = await fetch('/api/preview', {
+    const r = await fetch('/api/preview?path='+renderPath, {
       method:'POST',
       headers:{'Content-Type':'application/json'},
       body: JSON.stringify(payload),
@@ -197,8 +211,9 @@ async function download(fmt){
   const btn = document.getElementById(fmt==='jpg'?'dlJpgBtn':'dlPdfBtn');
   btn.classList.add('loading'); btn.disabled = true;
 
+  const dlPath = getRenderPath();
   try{
-    const r = await fetch('/api/generate?format='+fmt, {
+    const r = await fetch('/api/generate?format='+fmt+'&path='+dlPath, {
       method:'POST',
       headers:{'Content-Type':'application/json'},
       body: JSON.stringify(payload),
@@ -226,7 +241,13 @@ async function download(fmt){
 
 function goBack(){ history.back(); }
 
-window.addEventListener('DOMContentLoaded', loadPreview);
+window.addEventListener('DOMContentLoaded', function(){
+  // 顯示品質模式標籤
+  const pathLabel = {A:'Path A 標準版', B:'Path B 高品質 ⚠', C:'Path C 全AI ⚠'};
+  const badge = document.getElementById('pathBadge');
+  if(badge) badge.textContent = pathLabel[getRenderPath()] || getRenderPath();
+  loadPreview();
+});
 </script>
 </body>
 </html>

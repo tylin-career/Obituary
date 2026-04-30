@@ -231,6 +231,15 @@ select option{background:#2d1a0e;color:#f0e6d3}
         </div>
         <div class="field"><label>女性冠夫姓（夫姓）</label><input id="f_hus" type="text" placeholder="如：吳"></div>
         <div class="field"><label>女性本姓（姓）</label><input id="f_maiden" type="text" placeholder="如：葉"></div>
+        <div class="field full">
+          <label>品質模式</label>
+          <select id="f_path">
+            <option value="A">Path A — 標準版（HTML 渲染，穩定快速）</option>
+            <option value="B">Path B — 高品質版（藝術背景 + HTML 文字）⚠ 實驗</option>
+            <option value="C">Path C — 全 AI 生成（Gemini 多模態）⚠ 實驗・中文易出錯</option>
+          </select>
+          <span id="pathHint" style="font-size:.75rem;color:#8b6a3a;margin-top:4px"></span>
+        </div>
       </div>
     </div>
 
@@ -368,6 +377,25 @@ function autoDetectFemaleStyle(ocrData, warns){
   }
 }
 
+// 品質模式提示
+(function(){
+  const hints = {
+    A: '',
+    B: '⚠ 需要 GEMINI_API_KEY，生成速度較慢（約 20–40 秒），背景為 AI 繪製藝術圖層。',
+    C: '⚠ 全 AI 生成實驗功能，中文訃聞文字容易出錯，僅供對照參考，不建議正式使用。'
+  };
+  function updateHint(){
+    const v = document.getElementById('f_path')?.value || 'A';
+    const hint = document.getElementById('pathHint');
+    if(hint) hint.textContent = hints[v] || '';
+  }
+  window.addEventListener('DOMContentLoaded', function(){
+    const sel = document.getElementById('f_path');
+    if(sel) sel.addEventListener('change', updateHint);
+    updateHint();
+  });
+})();
+
 function addMember(role='', name='', note=''){
   const list = document.getElementById('familyList');
   const row = document.createElement('div');
@@ -424,13 +452,15 @@ function buildPayload(){
 
 async function goPreview(){
   const payload = buildPayload();
+  const path = document.getElementById('f_path')?.value || 'A';
   sessionStorage.setItem('obituary_payload', JSON.stringify(payload));
+  sessionStorage.setItem('obituary_path', path);
   // 送 preview 請求
   const sp = document.getElementById('prevSpinner');
   const btn = document.getElementById('previewBtn');
   sp.style.display='inline-block'; btn.disabled=true;
   try{
-    const r = await fetch('/api/preview',{
+    const r = await fetch('/api/preview?path='+path,{
       method:'POST', headers:{'Content-Type':'application/json'},
       body:JSON.stringify(payload)
     });
