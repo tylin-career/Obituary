@@ -136,6 +136,25 @@ def infer_chief_mourner(
     return sort_family(members)[0]
 
 
+def strip_family_surname(full_name: str, deceased_surname: str) -> str:
+    """親暱式去姓：將與亡者同姓的直系子孫姓名去掉前綴姓氏，只保留名。
+
+    Examples:
+        strip_family_surname("陳柏言", "陳") → "柏言"
+        strip_family_surname("吳函暉", "陳") → "吳函暉"  # 姓不同，不去
+        strip_family_surname("胡軒怡", "陳") → "胡軒怡"  # 孝媳外姓，呼叫端不套用此函式
+
+    Note:
+        僅供 title_style=intimate 且稱謂屬直系子孫時使用。
+        複姓（歐陽、司馬…）：deceased_surname 傳入完整複姓時亦能正確去姓。
+    """
+    if deceased_surname and full_name.startswith(deceased_surname):
+        stripped = full_name[len(deceased_surname):]
+        # 防止去姓後剩空字串（極端：亡者姓「陳」、子名剛好也叫「陳」）
+        return stripped if stripped else full_name
+    return full_name
+
+
 def arrange_family(
     members: List[FamilyMember],
     chief: Optional[FamilyMember] = None,

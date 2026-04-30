@@ -7,12 +7,24 @@ from generator.number_utils import (
 )
 from generator.family_sorter import (
     sort_family, arrange_family, infer_chief_mourner, get_generation,
+    strip_family_surname,
 )
 
 
 # ─── 主事人 + 稱謂模式自動推斷 ─────────────────────────────────
 
 _SPOUSE_ROLES = {"護喪妻", "杖期夫"}
+
+# 親暱式去姓：僅對亡者直系子孫（與亡者同姓者）省略姓氏
+# 外姓稱謂（孝媳、孝女婿、孝外孫媳…）不在此列，永遠保留全名
+_INTIMATE_STRIP_ROLES = {
+    "孝男", "孝女",
+    "孝孫", "孝孫女",
+    "孝外孫", "孝外孫女",
+    "孝曾孫", "孝曾孫女",
+    "孝曾外孫", "孝曾外孫女",
+    "孝外曾孫", "孝外曾孫女",
+}
 
 
 def _resolve_chief_and_style(
@@ -37,13 +49,6 @@ def _resolve_chief_and_style(
     # user 明確選了非 INTIMATE → 尊重
     if req.title_style != TitleStyle.INTIMATE:
         return chief, req.title_style
-
-    # INTIMATE 預設下，依主事人推斷
-    if chief and chief.role in _SPOUSE_ROLES:
-        if chief.role == "護喪妻":
-            return chief, TitleStyle.SPOUSE_FEMALE
-        if chief.role == "杖期夫":
-            return chief, TitleStyle.SPOUSE_MALE
 
     return chief, TitleStyle.INTIMATE
 
@@ -239,6 +244,23 @@ def generate_text(req: ObituaryRequest) -> dict:
     d = req.deceased
     chief, effective_style = _resolve_chief_and_style(req)
     arranged_members = arrange_family(req.family_members, chief)
+
+    # 親暱式去姓：直系子孫且與亡者同姓 → 省略姓氏，只顯示名
+    # （OCR FamilyMember.name 全名不動，僅在文案層裁切）
+    if effective_style == TitleStyle.INTIMATE:
+        deceased_surname = req.deceased.name[0] if req.deceased.name else ""
+        arranged_members = [
+            FamilyMember(
+                role=m.role,
+                name=(
+                    strip_family_surname(m.name, deceased_surname)
+                    if m.role in _INTIMATE_STRIP_ROLES
+                    else m.name
+                ),
+                note=m.note,
+            )
+            for m in arranged_members
+        ]
 
     # 固定段落：每段 tuple (class, text)
     body_paragraphs = [
