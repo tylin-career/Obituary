@@ -25,3 +25,6 @@ Thumbs.db
 # 暫存
 *.tmp
 *.log
+
+# Claude Code worktree（本地工作分支，不應 push）
+.claude/worktrees/
