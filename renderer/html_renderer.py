@@ -33,6 +33,12 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from PIL import Image
 
 import config
+from renderer.autofit_js import (
+    BODY_AUTOFIT_JS,
+    FAMILY_AUTOFIT_JS,
+    SIGNOFF_CHECK_JS,
+    PT_TO_PX,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -48,13 +54,13 @@ _env = Environment(
     lstrip_blocks=True,
 )
 
-# ── pt → px 換算（300 DPI；1pt = 300/72 px）────────────────────
-_PT_TO_PX: float = 300 / 72  # ≈ 4.1667
+# 對外保留 _PT_TO_PX 作 backward-compat 別名（原模組級常數）
+_PT_TO_PX: float = PT_TO_PX  # ≈ 4.1667
 
 
 def _pt_to_px(value: float) -> str:
     """Jinja2 filter：把 pt 數值轉為 '圓整px' 字串。用法：{{ 24 | pt }}"""
-    return f"{round(float(value) * _PT_TO_PX)}px"
+    return f"{round(float(value) * PT_TO_PX)}px"
 
 
 _env.filters["pt"] = _pt_to_px
@@ -97,16 +103,16 @@ def _group_family(family_members: List[Any]) -> List[Dict[str, Any]]:
             name = getattr(m, "name", "")
             note = getattr(m, "note", None)
 
-        if note and _AGE_NOTE_RE.match(note):
-            note = None
+        # note（生肖/年次/年齡備註）一律不傳給模板渲染
+        # FamilyMember.note 欄位仍保留在資料層供 OCR 偵錯使用
 
         if groups and groups[-1]["role"] == role:
-            groups[-1]["members"].append({"name": name, "note": note})
+            groups[-1]["members"].append({"name": name, "note": None})
         else:
             groups.append({
                 "role": role,
                 "generation": get_generation(role),
-                "members": [{"name": name, "note": note}],
+                "members": [{"name": name, "note": None}],
             })
     return groups
 
@@ -255,187 +261,13 @@ def _launch_and_load(html_str: str, width: int, height: int):
 
 
 # ──────────────────────────────────────────────────────────────
-# Autofit JavaScript（三軸溢出偵測）
+# Autofit / 區塊檢查（JS 字串實作於 renderer/autofit_js.py）
 # ──────────────────────────────────────────────────────────────
 
-_BODY_AUTOFIT_JS = f"""
-() => {{
-    const el = document.querySelector('.body');
-    if (!el) return {{ok: false, error: 'no .body'}};
-
-    const minFsPx = {config.FS_BODY_MIN * _PT_TO_PX:.4f};
-    const maxFsPx = {config.FS_BODY_MAX * _PT_TO_PX:.4f};
-
-    // 三軸溢出檢查
-    // 軸1：水平 scrollWidth（欄數超載）
-    // 軸2：單欄 bottom 超出容器底部（垂直溢出，被 overflow:hidden 靜默截斷的主因）
-    // 軸3：欄位 left 超出容器左側（與軸1 belt+suspenders）
-    function bodyIsFit(el) {{
-        if (el.scrollWidth - el.clientWidth > 2) return false;
-        const cb = el.getBoundingClientRect();
-        for (const sp of el.querySelectorAll('.title, .para')) {{
-            const r = sp.getBoundingClientRect();
-            if (r.bottom > cb.bottom + 2) return false;
-            if (r.left   < cb.left   - 2) return false;
-        }}
-        return true;
-    }}
-
-    let fs = maxFsPx;
-    el.style.fontSize = fs + 'px';
-
-    // 階段 1：縮字級
-    while (!bodyIsFit(el) && fs > minFsPx) {{
-        fs -= 1;
-        el.style.fontSize = fs + 'px';
-    }}
-    if (bodyIsFit(el)) return {{ok: true, fs: Math.round(fs), phase: 1}};
-
-    // 階段 2：縮 para-major margin-left（1.1em → 0.5em）
-    const majors = el.querySelectorAll('.para-major');
-    let margin = 1.1;
-    while (!bodyIsFit(el) && margin > 0.5) {{
-        margin = Math.round((margin - 0.1) * 10) / 10;
-        majors.forEach(m => m.style.marginLeft = margin + 'em');
-    }}
-    if (bodyIsFit(el)) return {{ok: true, fs: Math.round(fs), phase: 2}};
-
-    // 階段 3：縮 line-height（1.55 → 1.35）
-    let lh = 1.55;
-    while (!bodyIsFit(el) && lh > 1.35) {{
-        lh = Math.round((lh - 0.02) * 100) / 100;
-        el.style.lineHeight = lh.toString();
-    }}
-    if (bodyIsFit(el)) return {{ok: true, fs: Math.round(fs), phase: 3}};
-
-    // 三階段均耗盡：收集溢出詳細資訊
-    const cb = el.getBoundingClientRect();
-    const overflows = [];
-    for (const sp of el.querySelectorAll('.title, .para')) {{
-        const r = sp.getBoundingClientRect();
-        if (r.bottom > cb.bottom + 2)
-            overflows.push('bottom+' + Math.round(r.bottom - cb.bottom) + 'px');
-        if (r.left < cb.left - 2)
-            overflows.push('left-' + Math.round(cb.left - r.left) + 'px');
-    }}
-    return {{
-        ok: false, fs: Math.round(fs), phase: 'exhausted',
-        scrollWidth: el.scrollWidth, clientWidth: el.clientWidth,
-        overflows: overflows.slice(0, 8)
-    }};
-}}
-"""
-
-_FAMILY_FS_MAX_PX = round(config.FS_FAMILY_NAME_MAX * _PT_TO_PX)
-_FAMILY_FS_MIN_PX = round(config.FS_FAMILY_NAME_MIN * _PT_TO_PX)
-
-_FAMILY_AUTOFIT_JS = f"""
-() => {{
-    const fam = document.querySelector('.family');
-    if (!fam) return {{ok: false, error: 'no .family'}};
-
-    const maxFsPx = {_FAMILY_FS_MAX_PX};
-    const minFsPx = {_FAMILY_FS_MIN_PX};
-
-    /* 四軸 fit 檢查：右 scroll、底、頂（padding-top 過大會頂出）、左 */
-    function famCheck(el) {{
-        const cb = el.getBoundingClientRect();
-        const result = {{
-            scrollOverflow: el.scrollWidth - el.clientWidth > 2,
-            bottomOverflow: false,
-            topOverflow: false,
-            leftOverflow: false,
-            details: [],
-        }};
-        for (const g of el.querySelectorAll('.group')) {{
-            const r = g.getBoundingClientRect();
-            if (r.bottom > cb.bottom + 2) {{
-                result.bottomOverflow = true;
-                result.details.push('bot+' + Math.round(r.bottom - cb.bottom));
-            }}
-            if (r.top < cb.top - 2) {{
-                result.topOverflow = true;
-                result.details.push('top-' + Math.round(cb.top - r.top));
-            }}
-            if (r.left < cb.left - 2) {{
-                result.leftOverflow = true;
-                result.details.push('left-' + Math.round(cb.left - r.left));
-            }}
-        }}
-        result.ok = !(result.scrollOverflow || result.bottomOverflow
-                      || result.topOverflow || result.leftOverflow);
-        return result;
-    }}
-
-    const names = fam.querySelectorAll('.name');
-    const groups = fam.querySelectorAll('.group');
-
-    let famFs = maxFsPx;
-    let step  = 160;        /* CSS --family-step 初始值，與模板一致 */
-    let gm    = 18;
-    names.forEach(n => n.style.fontSize = famFs + 'px');
-
-    /* 階段 1：底部溢出時，先縮 --family-step（180→60，每次 -20px） */
-    /*   vertical-align:top 佈局下，step 過大會使低輩分 group 向下超出容器 */
-    while (famCheck(fam).bottomOverflow && step > 60) {{
-        step -= 20;
-        fam.style.setProperty('--family-step', step + 'px');
-    }}
-    let chk = famCheck(fam);
-    if (chk.ok) return {{ok: true, famFs: Math.round(famFs), step: step, phase: 1}};
-
-    /* 階段 2：縮姓名字級（解 bottom / scroll / left） */
-    while (!famCheck(fam).ok && famFs > minFsPx) {{
-        famFs -= 1;
-        names.forEach(n => n.style.fontSize = famFs + 'px');
-    }}
-    chk = famCheck(fam);
-    if (chk.ok) return {{ok: true, famFs: Math.round(famFs), step: step, phase: 2}};
-
-    /* 階段 3：縮 group margin-left（18→6px） */
-    while (!famCheck(fam).ok && gm > 6) {{
-        gm -= 2;
-        groups.forEach(g => g.style.marginLeft = gm + 'px');
-    }}
-    chk = famCheck(fam);
-    if (chk.ok) return {{ok: true, famFs: Math.round(famFs), step: step, phase: 3}};
-
-    /* 階段 4：再次縮 step 至最小（60→20），讓世代差距變小但保證不溢出 */
-    while (!famCheck(fam).ok && step > 20) {{
-        step -= 10;
-        fam.style.setProperty('--family-step', step + 'px');
-    }}
-    chk = famCheck(fam);
-    if (chk.ok) return {{ok: true, famFs: Math.round(famFs), step: step, phase: 4}};
-
-    return {{
-        ok: false, famFs: Math.round(famFs), step: step, phase: 'exhausted',
-        scrollWidth: fam.scrollWidth, clientWidth: fam.clientWidth,
-        details: chk.details.slice(0, 8),
-    }};
-}}
-"""
-
-_SIGNOFF_CHECK_JS = f"""
-() => {{
-    const H = {config.OUTPUT_HEIGHT};
-    const signoff = document.querySelector('.signoff');
-    if (!signoff) return {{ok: false, issues: ['signoff element missing']}};
-    const sr = signoff.getBoundingClientRect();
-    const issues = [];
-    if (sr.bottom > H + 2)
-        issues.push('signoff bottom=' + Math.round(sr.bottom) + ' > H=' + H);
-    return {{ok: issues.length === 0, issues}};
-}}
-"""
-
-
 def _autofit_body(page) -> dict:
-    """
-    執行主文三軸 autofit。
-    若三個縮放階段均無法消除溢出，raise OverflowError。
-    """
-    result = page.evaluate(_BODY_AUTOFIT_JS)
+    """執行主文 3 階段 autofit（字級 → para-margin → line-height）。
+    三階段均無法塞入時 raise OverflowError。"""
+    result = page.evaluate(BODY_AUTOFIT_JS)
     logger.info("主文字級 (autofit): %d px", result.get("fs", 0))
 
     if result.get("ok"):
@@ -452,11 +284,9 @@ def _autofit_body(page) -> dict:
 
 
 def _autofit_family(page) -> dict:
-    """
-    執行家屬區 autofit（4 軸：scroll / bottom / top / left；4 階段縮放）。
-    若所有階段均無法消除溢出，raise OverflowError。
-    """
-    result = page.evaluate(_FAMILY_AUTOFIT_JS)
+    """執行家屬區 3 階段 autofit（step → 字級 → group 間距）。
+    三階段均無法塞入時 raise OverflowError。"""
+    result = page.evaluate(FAMILY_AUTOFIT_JS)
 
     if result.get("ok"):
         logger.info("[family] 無溢出 (phase=%s, famFs=%s px, step=%s px)",
@@ -467,17 +297,14 @@ def _autofit_family(page) -> dict:
             f"clientWidth={result.get('clientWidth')} "
             f"details={result.get('details')}"
         )
-        raise OverflowError(f"family autofit failed after 4 phases — {detail}")
+        raise OverflowError(f"family autofit failed after 3 phases — {detail}")
 
     return result
 
 
 def _check_region_collision(page) -> None:
-    """
-    跨區重疊：signoff 是否超出畫面底部。
-    有問題則 raise OverflowError。
-    """
-    result = page.evaluate(_SIGNOFF_CHECK_JS)
+    """檢查 signoff 是否超出畫面底部，有問題則 raise OverflowError。"""
+    result = page.evaluate(SIGNOFF_CHECK_JS)
     if not result.get("ok"):
         raise OverflowError(f"region collision — {result.get('issues')}")
     logger.info("[region] 版面區塊無重疊")

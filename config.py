@@ -48,23 +48,23 @@ PORT = int(os.getenv("FLASK_PORT", "5001"))
 RENDER_BACKEND = os.getenv("RENDER_BACKEND", "html").lower()
 
 # ── 字級規格（pt，依 CLAUDE.md 4.3；由 _pt_to_px 轉 px @300DPI）──
-FS_HEADER      = 28
-FS_WEN         = 62
+FS_HEADER      = 32   # 訃告對象：28 → 32，對齊範例量感
+FS_WEN         = 80   # 聞字：62 → 90 → 80（90pt≈375px 超出 clamp max，縮回 80pt≈333px）
 FS_SUBTITLE_AI = 64
 FS_SUBTITLE    = 28
 FS_TITLE       = 28
 FS_BODY        = 26
 FS_HALL        = 30
-FS_FAMILY_ROLE = 20
-FS_FAMILY_NAME = 24
-FS_FAMILY_NOTE = 14
-FS_SIGNOFF     = 28
+FS_FAMILY_ROLE = 16   # 稱謂：20 → 16（家屬區下移 + 縮字）
+FS_FAMILY_NAME = 22   # 家屬姓名：30 → 22（autofit 起手）
+FS_FAMILY_NOTE = 14   # 保留常數（不再渲染，供日後擴充）
+FS_SIGNOFF     = 30   # 同泣啟：28 → 30
 FS_DECLINE     = 18
 FS_BOTTOM_NOTE = 14
-FS_BODY_MIN    = 20
-FS_BODY_MAX    = 27
-FS_FAMILY_NAME_MIN = 16
-FS_FAMILY_NAME_MAX = 24
+FS_BODY_MIN    = 14   # 主文 autofit 下限：20 → 14（方案 A 後 body 高度減半，需更多縮放空間）
+FS_BODY_MAX    = 30   # 主文 autofit 上限：27 → 30
+FS_FAMILY_NAME_MIN = 12   # autofit 下限：18 → 14 → 12（方案 A 後家屬高度縮小，需更激進縮放）
+FS_FAMILY_NAME_MAX = 24   # autofit 上限：30 → 24
 
 # ── 背景模板 ──────────────────────────────────────────
 TEMPLATES = {

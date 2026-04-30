@@ -35,9 +35,11 @@
     display: grid;
     /* L→R: 左panel(聞字、懇辭) | 家屬(中) | 主文(右；vertical-rl 從最右開始讀) */
     grid-template-columns: 22% 31% 47%;
-    grid-template-rows: 8% 84% 4% 4%;
+    /* family 在下半部、body 跨 row 2+3（保留方案 A 之前的位置） */
+    grid-template-rows: 8% 50% 34% 4% 4%;
     grid-template-areas:
       "left   header  header"
+      "left   .       body"
       "left   family  body"
       "left   signoff signoff"
       "left   bottom  bottom";
@@ -47,7 +49,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    background: rgba(255, 250, 240, 0.38);
+    background: rgba(255, 250, 240, 0.10);
     pointer-events: none;
     z-index: 0;
   }
@@ -66,7 +68,7 @@
   }
 
   .wen {
-    width: clamp(220px, 78%, 370px);
+    width: clamp(280px, 78%, 520px);
     aspect-ratio: 1 / 1;
     display: flex; align-items: center; justify-content: center;
     font-size: {{ fs.wen | pt }};
@@ -115,7 +117,7 @@
     writing-mode: vertical-rl;
     text-orientation: upright;
     font-size: {{ fs.body | pt }};
-    line-height: 1.55; letter-spacing: 0.02em;
+    line-height: 1.60; letter-spacing: 0.04em;
     color: #1a1a1a; direction: ltr;
     overflow: hidden; padding: 1% 2% 1% 1%;
     line-break: strict;          /* 行首禁則：，。不得在欄首 */
@@ -139,27 +141,37 @@
     white-space: nowrap;
   }
 
+  /* 家屬區：水平 flex container；每個 .group 為一個 vertical-rl 直書欄
+     - row-reverse：1st HTML 元素（chief 護喪妻）在右，符合傳統訃聞由右至左
+     - space-evenly：n 個 group 平均散布在 family 寬度
+     - 微抬頭 step=60px ≈ 0.5 字身，由 generation × step 推 padding-top */
   .family {
     grid-area: family;
-    writing-mode: vertical-rl;
-    text-orientation: upright; direction: ltr;
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: space-evenly;
+    align-items: flex-start;
     overflow: hidden; padding: 1% 2% 0 1%;
-    background: rgba(255, 250, 240, 0.55);   /* 半透明白底：壓住山水，提升字可讀性 */
-    /* 階梯式高度：每 group 依 generation 計算 padding-top；min/max-gen 由資料層決定 */
-    --family-step: 160px;     /* 每個世代差距的 padding-top 步進，autofit 可調整 */
+    background: transparent;
+    --family-step: 60px;
     --min-gen: {{ family_min_gen }};
     --max-gen: {{ family_max_gen }};
   }
+  /* 每個 group 自身 vertical-rl，內含 role + 1~N 個 name flex item */
   .family .group {
-    display: inline-block;
-    margin-left: 18px;
-    vertical-align: top;           /* 頂部對齊：所有 group 頂部相齊，padding-top 把低輩分壓低 */
-    /* (max_gen - gen) * step：gen 越大（輩分越高）padding-top 越少 → 內容越靠近頂部 */
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    display: flex;
+    flex-direction: row;        /* vertical-rl 下 row 主軸 = inline 軸 = TTB */
+    align-items: center;        /* cross-axis 置中 → role 小字、name 大字同欄對齊 */
+    gap: 18px;                  /* role-name、name-name 之間的小空隙 */
+    flex: 0 0 auto;
     padding-top: calc((var(--max-gen) - var(--gen, 0)) * var(--family-step));
+    white-space: nowrap;
   }
-  .family .role  { font-size: {{ fs.family_role | pt }}; color: #444; margin-bottom: 6px; }
-  .family .name  { font-size: {{ fs.family_name | pt }}; font-weight: 700; color: #1a1a1a; margin-left: 4px; }
-  .family .note  { font-size: {{ fs.family_note | pt }}; color: #666; }
+  .family .role { font-size: {{ fs.family_role | pt }}; color: #444; line-height: 1.0; }
+  .family .name { font-size: {{ fs.family_name | pt }}; font-weight: 700; color: #1a1a1a; line-height: 1.0; }
+  .family .note { font-size: {{ fs.family_note | pt }}; color: #666; }
 
   .signoff {
     grid-area: signoff;
@@ -203,10 +215,9 @@
   <div class="family">
     {%- for group in family_groups %}
       <span class="group" style="--gen: {{ group.generation }};">
-        <div class="role">{{ group.role }}</div>
+        <span class="role">{{ group.role }}</span>
         {%- for member in group.members %}
           <span class="name">{{ member.name }}</span>
-          {%- if member.note %}<span class="note">（{{ member.note }}）</span>{% endif %}
         {%- endfor %}
       </span>
     {%- endfor %}

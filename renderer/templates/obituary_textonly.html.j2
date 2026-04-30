@@ -34,11 +34,13 @@
     height: {{ height }}px;
     background: transparent;
     display: grid;
-    /* L→R: 左panel | 家屬 | 主文（vertical-rl 從最右開始讀） */
+    /* L→R: 左panel | 家屬(中) | 主文(右；vertical-rl 從最右開始讀) */
     grid-template-columns: 22% 31% 47%;
-    grid-template-rows: 8% 84% 4% 4%;
+    /* family 在下半部、body 跨 row 2+3（與主模板一致） */
+    grid-template-rows: 8% 50% 34% 4% 4%;
     grid-template-areas:
       "left   header  header"
+      "left   .       body"
       "left   family  body"
       "left   signoff signoff"
       "left   bottom  bottom";
@@ -61,7 +63,7 @@
 
   /* 聞字：透明背景，只顯示文字本身 */
   .wen {
-    width: clamp(220px, 78%, 370px);
+    width: clamp(280px, 78%, 520px);
     aspect-ratio: 1 / 1;
     display: flex; align-items: center; justify-content: center;
     font-size: {{ fs.wen | pt }};
@@ -111,7 +113,7 @@
     writing-mode: vertical-rl;
     text-orientation: upright;
     font-size: {{ fs.body | pt }};
-    line-height: 1.55; letter-spacing: 0.02em;
+    line-height: 1.60; letter-spacing: 0.04em;
     color: #1a1a1a; direction: ltr;
     overflow: hidden; padding: 1% 2% 1% 1%;
     background: transparent;
@@ -129,24 +131,42 @@
     white-space: nowrap;
   }
 
+  /* 家屬區：與主模板同；水平 flex container + 每 group 自身 vertical-rl */
   .family {
     grid-area: family;
-    writing-mode: vertical-rl;
-    text-orientation: upright; direction: ltr;
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: space-evenly;
+    align-items: flex-start;
     overflow: hidden; padding: 1% 2% 0 1%;
     background: transparent;
-    --family-step: 160px;
+    --family-step: 60px;
     --min-gen: {{ family_min_gen }};
     --max-gen: {{ family_max_gen }};
   }
   .family .group {
-    display: inline-block;
-    margin-left: 18px;
-    vertical-align: top;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 18px;
+    flex: 0 0 auto;
     padding-top: calc((var(--max-gen) - var(--gen, 0)) * var(--family-step));
+    white-space: nowrap;
   }
-  .family .role  { font-size: {{ fs.family_role | pt }}; color: #444; margin-bottom: 6px; }
-  .family .name  { font-size: {{ fs.family_name | pt }}; font-weight: 700; color: #1a1a1a; margin-left: 4px; }
+  /* Stage 3 下，role 與 name 都成為 flex item，沿 main axis 強制堆疊 */
+  .family .role  {
+    font-size: {{ fs.family_role | pt }};
+    color: #444;
+    line-height: 1.0;
+  }
+  .family .name  {
+    font-size: {{ fs.family_name | pt }};
+    font-weight: 700;
+    color: #1a1a1a;
+    line-height: 1.0;
+  }
   .family .note  { font-size: {{ fs.family_note | pt }}; color: #666; }
 
   .signoff {
@@ -192,10 +212,9 @@
   <div class="family">
     {%- for group in family_groups %}
       <span class="group" style="--gen: {{ group.generation }};">
-        <div class="role">{{ group.role }}</div>
+        <span class="role">{{ group.role }}</span>
         {%- for member in group.members %}
           <span class="name">{{ member.name }}</span>
-          {%- if member.note %}<span class="note">（{{ member.note }}）</span>{% endif %}
         {%- endfor %}
       </span>
     {%- endfor %}
