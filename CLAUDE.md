@@ -247,7 +247,10 @@ ObituaryRequest
 - `writing-mode: vertical-rl` 直書由右至左
 - `@font-face` 以 `file://` 絕對路徑載入 `KAIU.TTF`
 - `device_scale_factor=1`，避免 HiDPI 倍率
-- `_autofit_body(page)` JS shrink-to-fit（FS_BODY_MIN=22pt ~ FS_BODY_MAX=30pt）
+- 三段式 autofit JS（在 `renderer/autofit_js.py`）由 Playwright `page.evaluate()` 執行：
+  - `BODY_AUTOFIT_JS`：body 區字級 → para margin → line-height（FS_BODY_MIN ~ FS_BODY_MAX）
+  - `FAMILY_AUTOFIT_JS`：family 區 --family-step → 姓名字級 → group margin（FS_FAMILY_NAME_MIN ~ FS_FAMILY_NAME_MAX）
+  - `SIGNOFF_CHECK_JS`：驗證 signoff 不超出 canvas 底部
 - `document.fonts.ready` → `window.__obituary_ready__ = true` 等字型就緒才截圖
 
 ### 8.3 Path B — 混合管線（Nano Banana 藝術層 + HTML 文字層）
@@ -359,7 +362,8 @@ Obituary/
 │
 ├── renderer/
 │   ├── __init__.py              主入口：render(req, path="A"|"B"|"C")
-│   ├── html_renderer.py         ★ Path A：Jinja2 + Playwright（v3/v4）
+│   ├── html_renderer.py         ★ Path A：Jinja2 + Playwright 主流程
+│   ├── autofit_js.py            ★ 三段式 autofit JS（body / family / signoff），由 html_renderer 載入執行
 │   ├── nano_banana_prompts.py   ★ Path B/C：Gemini 生圖 prompt 定義
 │   ├── nano_banana_renderer.py  ★ Path B：空版生成 + Path C：全生成
 │   ├── composite.py             ★ Path B：Pillow alpha 合成

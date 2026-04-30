@@ -17,6 +17,7 @@ DEFAULT_PY = [
     "config.py",
     "app.py",
     "renderer/html_renderer.py",
+    "renderer/autofit_js.py",
     "renderer/__init__.py",
     "renderer/composite.py",
     "renderer/nano_banana_renderer.py",
@@ -94,6 +95,50 @@ def layer3_cli():
     return True
 
 
+def layer4_render(sample: str):
+    """
+    Layer 4：實際渲染指定樣本（端到端冒煙測試）。
+    渲染輸出到 generated/_verify_{sample}.jpg，回傳 (是否成功, 輸出路徑)。
+    """
+    print(f"=== Layer 4: 渲染樣本 {sample} ===")
+    out_dir = BASE / "generated"
+    out_dir.mkdir(exist_ok=True)
+    out_path = out_dir / f"_verify_{sample}.jpg"
+
+    r = subprocess.run(
+        [
+            sys.executable, "main.py",
+            "--sample", sample,
+            "--path", "A",
+            "--output", str(out_path),
+        ],
+        capture_output=True, text=True, cwd=str(BASE),
+        encoding="utf-8", errors="replace",
+    )
+
+    if r.returncode != 0:
+        print(f"  [FAIL] 渲染失敗（exit={r.returncode}）")
+        # 取最後 800 字 stderr 避免轟炸
+        stderr_tail = (r.stderr or "")[-800:]
+        if stderr_tail.strip():
+            print("  --- stderr (末 800 字) ---")
+            for line in stderr_tail.splitlines()[-15:]:
+                print(f"  | {line}")
+        return False, out_path
+
+    if not out_path.exists():
+        print(f"  [FAIL] 輸出檔不存在：{out_path}")
+        return False, out_path
+
+    size_kb = out_path.stat().st_size / 1024
+    if size_kb < 100:
+        print(f"  [FAIL] 輸出檔太小：{size_kb:.0f} KB（預期 > 500 KB）")
+        return False, out_path
+
+    print(f"  [OK]   {out_path.name}（{size_kb:.0f} KB）")
+    return True, out_path
+
+
 def layer5_image_edges(jpg_path: str):
     """
     Layer 5：檢查 JPG 是否有文字像素觸達邊界。
@@ -145,12 +190,45 @@ def layer5_image_edges(jpg_path: str):
         return True
 
 
+ALL_SAMPLES = [
+    "001_chen_boyan",
+    "002_hou_quanfeng",
+    "003_wu_yelin",
+    "004_chen_liangxiong",
+]
+
+
+def clear_pycache():
+    """清掉主 repo 的 __pycache__（不動 venv 與 .claude）。"""
+    import shutil
+    cleared = 0
+    for cache_dir in BASE.rglob("__pycache__"):
+        s = str(cache_dir)
+        if "venv" in s or ".claude" in s or "site-packages" in s:
+            continue
+        shutil.rmtree(cache_dir, ignore_errors=True)
+        cleared += 1
+    if cleared:
+        print(f"[CLEARED] 清掉 {cleared} 個 __pycache__")
+
+
 def main():
     import argparse
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--files", nargs="*", help="指定只檢查這些檔案（Layer 1）")
-    parser.add_argument("--check-image", metavar="JPG", help="額外執行 Layer 5 圖片邊界檢查")
+    parser = argparse.ArgumentParser(
+        description="訃聞系統一鍵驗證（Layer 1+2+3 + 可選 4+5）",
+    )
+    parser.add_argument("--files", nargs="*",
+                        help="指定只檢查這些檔案（Layer 1）")
+    parser.add_argument("--render", metavar="SAMPLE",
+                        help="渲染樣本（如 001_chen_boyan、或 'all' 跑全部 4 份）")
+    parser.add_argument("--check-image", metavar="JPG",
+                        help="對指定 JPG 跑 Layer 5 邊界檢查（與 --render 互斥）")
+    parser.add_argument("--clear-cache", action="store_true",
+                        help="先清 __pycache__")
     args = parser.parse_args()
+
+    if args.clear_cache:
+        clear_pycache()
 
     files = args.files if args.files else DEFAULT_PY
     results = {
@@ -158,7 +236,22 @@ def main():
         "Layer 2": layer2_templates(),
         "Layer 3": layer3_cli(),
     }
-    if args.check_image:
+
+    # Layer 1-3 失敗就不繼續，避免浪費時間
+    pre_pass = all(results.values())
+
+    if args.render:
+        if not pre_pass:
+            print("\n[ABORT] Layer 1-3 未全通過，跳過渲染")
+        else:
+            samples = ALL_SAMPLES if args.render == "all" else [args.render]
+            for sample in samples:
+                ok, out_path = layer4_render(sample)
+                results[f"Layer 4 ({sample})"] = ok
+                if ok:
+                    # Layer 4 成功後自動跑 Layer 5
+                    results[f"Layer 5 ({sample})"] = layer5_image_edges(str(out_path))
+    elif args.check_image:
         results["Layer 5"] = layer5_image_edges(args.check_image)
 
     print("\n=== 驗證摘要 ===")
@@ -170,11 +263,14 @@ def main():
             all_pass = False
 
     if all_pass:
-        print("\n[ALL PASS] Layer 1-3 全部通過。")
-        print("Layer 4（冒煙測試）請在 Windows 本機執行：")
-        print("  python main.py --sample 001_chen_boyan --path A --output generated\\smoke_test.jpg")
-        print("Layer 5（圖片邊界）執行完 Layer 4 後可加上 --check-image：")
-        print("  python scripts\\validate.py --check-image generated\\smoke_test.jpg")
+        if args.render:
+            print("\n[ALL PASS] Layer 1-5 全部通過。")
+            print(f"產出：generated\\_verify_*.jpg，請目視確認")
+        else:
+            print("\n[ALL PASS] Layer 1-3 全部通過。")
+            print("執行 Layer 4 渲染：")
+            print("  python scripts\\validate.py --render 001_chen_boyan")
+            print("  python scripts\\validate.py --render all")
     else:
         print("\n[BLOCKED] 有驗證失敗，請修復後重跑。")
         sys.exit(1)
