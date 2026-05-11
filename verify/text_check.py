@@ -49,7 +49,7 @@ _OCR_PROMPT_STRUCTURED = (
     '  "header_red":   "頂部橫排紅字（如「煙親戚友鄉學寅世」）",\n'
     '  "wen_char":     "左側單一裝飾大字（通常是「聞」）",\n'
     '  "subtitle":     "左側四字直書（通常是「謹哀此訃」）",\n'
-    '  "main_body":    "中央/右側主文直書全文（含中華民國日期、辭世句、感懷句、儀式日期、家祭時間、感謝詞，按閱讀順序串成單一字串，無分行）",\n'
+    '  "main_body":    "中央/右側直書主文的核心字串（亡者標題、辭世日期、生於日期、儀式日期、家祭時間），按閱讀順序串連；可省略感謝詞、地址、佛經迴向句，控制在 200 字內",\n'
     '  "venue_hall":   "場地廳名（在方框內或顯眼大字，如「至仁二廳」）",\n'
     '  "family":       [{"role": "稱謂", "name": "姓名"}, ...],\n'
     '  "sign_off":     "底部署名（「同泣啟」或「合泣啟」）"\n'
@@ -58,6 +58,7 @@ _OCR_PROMPT_STRUCTURED = (
     "- 嚴格只輸出 JSON 物件，無 markdown、無註解、無前後說明文字\n"
     "- 找不到該區則該 key 回空字串、family 回空陣列\n"
     "- **家屬區易漏，請仔細掃描每一位**：每個橫向 column 通常上方為稱謂、下方為姓名\n"
+    "- **家屬區由右至左掃描**，最右第一欄通常是「護喪妻」或「杖期夫」（單一人物，易被遺漏）\n"
     "- 直書字按閱讀順序串入單一字串（由上而下、由右而左）\n"
 )
 
@@ -132,38 +133,49 @@ def ocr_rendered_image(image_path: Path) -> str:
 
 # ── v2 結構化 OCR（JSON schema 強制逐區辨識） ─────────────────────────────────
 
-def _ocr_structured_gemini(image_path: Path) -> Optional[Dict[str, Any]]:
-    """用 Gemini 做結構化 OCR，回 dict；失敗回 None。"""
+def _ocr_structured_gemini(image_path: Path, max_attempts: int = 2) -> Optional[Dict[str, Any]]:
+    """用 Gemini 做結構化 OCR，回 dict；失敗回 None。
+
+    觀察：Gemini 對長 JSON main_body 偶發回 malformed（unterminated string），
+    成功率 ~33%。第 2 次重試（temperature 微擾動 0.1）通常能拿到合法 JSON。
+    """
     from google import genai
     from google.genai import types
 
     if not config.GEMINI_API_KEY:
         return None
 
-    client = genai.Client(api_key=config.GEMINI_API_KEY)
     image_bytes = image_path.read_bytes()
     mime = "image/png" if image_path.suffix.lower() == ".png" else "image/jpeg"
 
-    response = client.models.generate_content(
-        model=config.GEMINI_OCR_MODEL,
-        contents=[
-            types.Part.from_bytes(data=image_bytes, mime_type=mime),
-            _OCR_PROMPT_STRUCTURED,
-        ],
-        config=types.GenerateContentConfig(
-            temperature=0,
-            max_output_tokens=4096,        # bump for full structured JSON
-            response_mime_type="application/json",
-        ),
-    )
-    raw = (response.text or "").strip()
-    if not raw:
-        return None
-    try:
-        return json.loads(raw)
-    except json.JSONDecodeError as e:
-        logger.warning("[verify.text v2] Gemini JSON 解析失敗: %s; raw[:200]=%s", e, raw[:200])
-        return None
+    for attempt in range(max_attempts):
+        client = genai.Client(api_key=config.GEMINI_API_KEY)
+        response = client.models.generate_content(
+            model=config.GEMINI_OCR_MODEL,
+            contents=[
+                types.Part.from_bytes(data=image_bytes, mime_type=mime),
+                _OCR_PROMPT_STRUCTURED,
+            ],
+            config=types.GenerateContentConfig(
+                # 第 1 次 deterministic；後續微擾動避免重現同樣的截斷
+                temperature=0 if attempt == 0 else 0.15,
+                max_output_tokens=4096,
+                response_mime_type="application/json",
+            ),
+        )
+        raw = (response.text or "").strip()
+        if not raw:
+            continue
+        try:
+            return json.loads(raw)
+        except json.JSONDecodeError as e:
+            logger.warning(
+                "[verify.text v2] Gemini JSON 解析失敗 (attempt %d/%d): %s",
+                attempt + 1, max_attempts, e,
+            )
+            if attempt + 1 < max_attempts:
+                logger.info("[verify.text v2] 重試（temperature=0.15）...")
+    return None
 
 
 def _ocr_structured_gpt(image_path: Path) -> Optional[Dict[str, Any]]:
