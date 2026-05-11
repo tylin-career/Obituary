@@ -176,10 +176,9 @@ async function loadPreview(){
   document.getElementById('loadingBox').style.display='flex';
 
   const renderPath = getRenderPath();
-  // 若非 Path A，顯示提示
   const loadingText = document.querySelector('.loading-text');
   if(loadingText){
-    const pathLabel = {A:'標準版 (Path A)', B:'高品質版 (Path B)', C:'全AI生成 (Path C)'};
+    const pathLabel = {A:'標準版', B:'高品質版'};
     loadingText.textContent = '正在排版訃聞（' + (pathLabel[renderPath]||renderPath) + '），請稍候…';
   }
 
@@ -293,7 +292,7 @@ function goBack(){ history.back(); }
 
 window.addEventListener('DOMContentLoaded', function(){
   // 顯示品質模式標籤
-  const pathLabel = {A:'Path A 標準版', B:'Path B 高品質 ⚠', C:'Path C 全AI ⚠'};
+  const pathLabel = {A:'標準版', B:'高品質版'};
   const badge = document.getElementById('pathBadge');
   if(badge) badge.textContent = pathLabel[getRenderPath()] || getRenderPath();
   loadPreview();

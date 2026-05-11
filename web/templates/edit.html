@@ -234,9 +234,8 @@ select option{background:#2d1a0e;color:#f0e6d3}
         <div class="field full">
           <label>品質模式</label>
           <select id="f_path">
-            <option value="A">Path A — 標準版（HTML 渲染，穩定快速）</option>
-            <option value="B">Path B — 高品質版（藝術背景 + HTML 文字）⚠ 實驗</option>
-            <option value="C">Path C — 全 AI 生成（Gemini 多模態）⚠ 實驗・中文易出錯</option>
+            <option value="A">標準版（穩定快速，約 2 秒）</option>
+            <option value="B">高品質版（AI 紙紋背景，首次約 18 秒、之後約 3 秒）</option>
           </select>
           <span id="pathHint" style="font-size:.75rem;color:#8b6a3a;margin-top:4px"></span>
         </div>
@@ -381,8 +380,7 @@ function autoDetectFemaleStyle(ocrData, warns){
 (function(){
   const hints = {
     A: '',
-    B: '⚠ 需要 GEMINI_API_KEY，生成速度較慢（約 20–40 秒），背景為 AI 繪製藝術圖層。',
-    C: '⚠ 全 AI 生成實驗功能，中文訃聞文字容易出錯，僅供對照參考，不建議正式使用。'
+    B: '使用 AI 生成裝飾紙紋（imagen-4）作為背景；首次生成需 ~18 秒，後續同模板秒級回應。'
   };
   function updateHint(){
     const v = document.getElementById('f_path')?.value || 'A';

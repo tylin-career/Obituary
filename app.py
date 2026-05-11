@@ -52,7 +52,9 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 _image_cache: dict[str, Tuple[bytes, List[str]]] = {}
 
 
-VALID_PATHS = {"A", "B", "C"}
+VALID_PATHS = {"A", "B"}    # I3: Path C 為實驗模式，僅供 CLI / research 使用，
+                            # 不開放給 web 使用者（中文錯字風險）。
+                            # _render_image 內部仍保留 C 的 fallback 邏輯。
 
 
 # ── I2: 文字軸 OCR 回讀護欄 ─────────────────────────────────
@@ -314,7 +316,9 @@ def api_preview():
     """
     path = request.args.get("path", "A").upper()
     if path not in VALID_PATHS:
-        return jsonify({"error": f"無效的 path 參數：{path}，必須是 A/B/C"}), 400
+        return jsonify({
+            "error": f"無效的 path 參數：{path}，必須是 A（標準版）或 B（高品質版）"
+        }), 400
 
     try:
         req = ObituaryRequest(**(request.get_json(silent=True) or {}))
@@ -340,7 +344,9 @@ def api_generate():
     fmt = request.args.get("format", "jpg").lower()
     path = request.args.get("path", "A").upper()
     if path not in VALID_PATHS:
-        return jsonify({"error": f"無效的 path 參數：{path}，必須是 A/B/C"}), 400
+        return jsonify({
+            "error": f"無效的 path 參數：{path}，必須是 A（標準版）或 B（高品質版）"
+        }), 400
 
     try:
         req = ObituaryRequest(**(request.get_json(silent=True) or {}))

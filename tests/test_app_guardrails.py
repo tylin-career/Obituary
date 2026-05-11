@@ -97,8 +97,32 @@ def test_path_a_does_not_emit_fallback_warning(monkeypatch):
     assert warnings == []
 
 
-def test_path_c_missing_reference_falls_back(monkeypatch, tmp_path):
-    """Path C 找不到 reference image → fallback Path A + warning。"""
+def test_api_rejects_path_c(monkeypatch):
+    """I3: web API 拒絕 ?path=C（實驗模式僅供 CLI），回 400 with 友善訊息。"""
+    req = _make_req()
+    client = app_module.app.test_client()
+
+    resp = client.post("/api/preview?path=C", json=req.model_dump(mode="json"))
+    assert resp.status_code == 400
+    body = resp.get_json()
+    assert "path" in body.get("error", "").lower() or "C" in body.get("error", "")
+    # 訊息應該指引使用者選 A 或 B
+    assert "A" in body["error"] and "B" in body["error"]
+
+
+def test_api_rejects_path_c_on_generate(monkeypatch):
+    """I3: /api/generate 同樣拒絕 path=C。"""
+    req = _make_req()
+    client = app_module.app.test_client()
+
+    resp = client.post("/api/generate?path=C&format=jpg",
+                       json=req.model_dump(mode="json"))
+    assert resp.status_code == 400
+
+
+def test_render_image_internal_still_handles_c(monkeypatch, tmp_path):
+    """I3: 內部 _render_image('C') 仍能用（CLI / test 路徑保留），
+    找不到 reference image → fallback Path A + warning。"""
     req = _make_req()
     monkeypatch.setattr("generator.generate_text", lambda r: {"dummy": "text"})
     # 把 BASE_DIR 改到 tmp_path → samples/001_chen_boyan/output.jpg 一定不存在
