@@ -65,8 +65,12 @@ def _get_client():
     return genai.Client(api_key=api_key)
 
 
-# ── 正確的 Imagen 模型名稱 ──────────────────────────────────────
-_IMAGEN_MODEL = "imagen-3.0-generate-001"
+# ── Imagen 模型 ──────────────────────────────────────────────
+# imagen-3.0-generate-001 已從 v1beta API 下架（404 NOT_FOUND）。
+# 可選：imagen-4.0-generate-001（標準）/ -fast-generate-001（便宜快）
+#       / -ultra-generate-001（最高品質）。
+# Path B 用途是「裝飾美術層」，選標準版品質/成本平衡最佳。
+_IMAGEN_MODEL = "imagen-4.0-generate-001"
 
 
 # ── Path B：空版生成 ─────────────────────────────────────────────

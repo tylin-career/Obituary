@@ -116,6 +116,9 @@ header a{color:#b8956a;text-decoration:none}
 </header>
 
 <div class="container">
+  <!-- I2 渲染檢查警示 banner（OCR 回讀文字軸不符時顯示） -->
+  <div id="warningBanner" style="display:none;padding:14px 20px;margin-bottom:16px;border-radius:8px;background:rgba(232,160,32,.12);border:1px solid rgba(232,160,32,.45);color:#f1c062;font-size:.92rem;letter-spacing:.04em;line-height:1.65"></div>
+
   <div class="preview-box" id="previewBox">
     <div class="loading" id="loadingBox">
       <div class="spinner-lg"></div>
@@ -192,6 +195,10 @@ async function loadPreview(){
       showError('預覽生成失敗', msg || `HTTP ${r.status}`);
       return;
     }
+
+    // I2: 讀取 X-Render-Warnings header（base64 JSON UTF-8）
+    showWarnings(parseWarningsHeader(r.headers.get('X-Render-Warnings')));
+
     const blob = await r.blob();
     const url = URL.createObjectURL(blob);
     const img = document.getElementById('previewImg');
@@ -203,6 +210,35 @@ async function loadPreview(){
   }catch(e){
     showError('網路錯誤', e.message);
   }
+}
+
+function parseWarningsHeader(headerValue){
+  if(!headerValue) return [];
+  try{
+    // base64 → UTF-8 字串（直接 atob 會把 UTF-8 byte 當 Latin-1，中文亂碼）
+    const bytes = Uint8Array.from(atob(headerValue), c => c.charCodeAt(0));
+    const json = new TextDecoder('utf-8').decode(bytes);
+    return JSON.parse(json) || [];
+  }catch(e){
+    console.warn('解析 X-Render-Warnings 失敗', e);
+    return [];
+  }
+}
+
+function showWarnings(warnings){
+  const banner = document.getElementById('warningBanner');
+  if(!banner) return;
+  if(!warnings || !warnings.length){
+    banner.style.display = 'none';
+    return;
+  }
+  const items = warnings.map(w => '・ ' + w).join('<br>');
+  banner.innerHTML =
+    '<div style="font-weight:700;margin-bottom:6px;color:#ffd680;letter-spacing:.08em">⚠ 渲染檢查警示</div>' +
+    items +
+    '<div style="margin-top:10px;font-size:.78rem;color:#b8956a">' +
+    '建議放大確認後再下載；若姓名/廳名等關鍵字錯誤，請按「返回修改」修正後重新預覽。</div>';
+  banner.style.display = 'block';
 }
 
 async function download(fmt){
@@ -223,6 +259,11 @@ async function download(fmt){
       alert('下載失敗：'+(msg||`HTTP ${r.status}`));
       return;
     }
+
+    // I2: full-size 下載含文字軸 OCR 回讀警示，顯示於 banner（不阻擋下載）
+    const warnings = parseWarningsHeader(r.headers.get('X-Render-Warnings'));
+    showWarnings(warnings);
+
     const blob = await r.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -232,6 +273,15 @@ async function download(fmt){
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+    // 若有警示，下載完成後彈出提醒（家屬保留最終決定權）
+    if(warnings && warnings.length){
+      setTimeout(() => {
+        alert('⚠ 已下載，但檢查發現以下疑慮：\n\n'
+              + warnings.map(w => '・ ' + w).join('\n')
+              + '\n\n請放大檢查下載檔，若有錯字請按「返回修改」修正後重新下載。');
+      }, 200);
+    }
   }catch(e){
     alert('網路錯誤：'+e.message);
   }finally{
